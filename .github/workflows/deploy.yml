@@ -89,7 +89,7 @@ jobs:
             echo "::error::$SHA is not on main — a deploy ships only commits that main contains (E16)"
             exit 1
           fi
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/spacerental-gh-deploy
           aws-region: ${{ vars.AWS_REGION }}
