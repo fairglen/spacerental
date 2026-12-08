@@ -6,6 +6,11 @@ alembic==1.20.1
 pydantic==2.14.3
 pydantic-settings==2.16.2
 python-jose[cryptography]==3.5.0
+# Pinned below 51: from 51.0 Fernet rejects a standard-base64 key (`+`, `/`),
+# which is what production's ACCESS_PIN_KEY is — an unpinned 51.0.1 crashed
+# the backend at startup on the 2026-12-08 deploy. Lift this only after the
+# key in /spacerental/prod/env is re-encoded url-safe (docs/runbooks/nuki.md).
+cryptography==50.0.2
 argon2-cffi==25.1.0
 email-validator==2.3.0
 httpx==0.28.1
