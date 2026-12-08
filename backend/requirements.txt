@@ -6,6 +6,9 @@ alembic==1.20.1
 pydantic==2.14.3
 pydantic-settings==2.16.2
 python-jose[cryptography]==3.5.0
+# B71: named here, not left to python-jose's extra — unpinned, an image
+# rebuild took 50 → 51 (stricter Fernet keys) and production stopped at boot.
+cryptography==51.0.1
 argon2-cffi==25.1.0
 email-validator==2.3.0
 httpx==0.28.1

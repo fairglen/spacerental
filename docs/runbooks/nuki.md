@@ -97,8 +97,12 @@ Formal register. Have a lawyer review it if you want.
 
 - Create a hidden **test space** in `/admin` (inactive / not listed); note its
   id (from the URL).
-- Generate the PIN key: `openssl rand -base64 32` (or
-  `python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"`).
+- Generate the PIN key:
+  `python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"`
+  (or `openssl rand -base64 32 | tr '+/' '-_'`). Fernet wants the url-safe
+  alphabet; a key written with plain `openssl rand -base64 32` (`+`, `/`) is
+  the same 32 bytes and is still accepted (B71), so an existing key never has
+  to be replaced — replacing it would make every stored PIN unreadable.
 - In `.env.production` (the live copy is the SSM SecureString
   `/spacerental/prod/env`):
   ```

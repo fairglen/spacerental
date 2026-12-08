@@ -16,6 +16,7 @@ The PIN is encrypted at rest (Fernet, `ACCESS_PIN_KEY`) and never logged.
 """
 
 import asyncio
+import base64
 import binascii
 import json
 import logging
@@ -172,6 +173,32 @@ def generate_pin(exclude: set[str] | None = None) -> str:
     raise LockProviderError("Could not generate a free Keypad PIN (keypad full?)")
 
 
+_STANDARD_TO_URLSAFE = str.maketrans("+/", "-_")
+_UNPADDED_KEY = re.compile(r"[A-Za-z0-9_-]{43}")
+
+
+def canonical_pin_key(key: str | bytes) -> bytes:
+    """The configured key as the 44 url-safe base64 characters Fernet takes.
+
+    B71: the runbook told operators to generate the key with
+    `openssl rand -base64 32`, which writes the STANDARD alphabet (`+`, `/`).
+    cryptography up to 50 decoded that leniently; 51 refuses it, and with it
+    surrounding quotes and surplus padding — a production deploy stopped at
+    boot on the day an image rebuild picked the new release up. Those shapes
+    name the same 32 bytes, so they are read here and handed to Fernet in the
+    one form every release accepts: nothing already encrypted changes.
+    Anything that is not 32 bytes of base64 is still refused.
+    """
+    text = key.decode() if isinstance(key, bytes) else key
+    text = "".join(text.split()).strip("\"'")
+    text = text.translate(_STANDARD_TO_URLSAFE).rstrip("=")
+    if not _UNPADDED_KEY.fullmatch(text):
+        raise ValueError("not 32 bytes of base64")
+    # Decode and encode again: the result is canonical whatever the unused
+    # bits of the last character were.
+    return base64.urlsafe_b64encode(base64.urlsafe_b64decode(text + "="))
+
+
 def _fernet() -> Fernet:
     key = settings.ACCESS_PIN_KEY
     if not key:
@@ -180,10 +207,10 @@ def _fernet() -> Fernet:
         else:
             raise LockNotConfiguredError("ACCESS_PIN_KEY is required to encrypt customer PINs")
     try:
-        return Fernet(key.encode() if isinstance(key, str) else key)
+        return Fernet(canonical_pin_key(key))
     except (ValueError, TypeError, binascii.Error) as exc:
         raise LockNotConfiguredError(
-            "ACCESS_PIN_KEY must be a 32-byte url-safe base64 key (Fernet.generate_key())"
+            "ACCESS_PIN_KEY must be a 32-byte base64 key (Fernet.generate_key())"
         ) from exc
 
 
