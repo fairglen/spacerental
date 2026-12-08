@@ -4971,6 +4971,124 @@ and its role, the `spacerental-mount-media` cloud-init step and
 `stop_instance_before_detaching = true` stops the instance briefly** during
 the apply — a short outage to schedule. Say so in the PR; wait for the OK.
 
+## Overnight UI/UX batch (U-series, U01–U09) — owner assignment 2026-12-08
+
+Nine tasks from the owner's unattended overnight assignment: one PR per task,
+each on its own branch off `main` and independent of the others, opened ready
+for review, **never merged and nothing deployed by the loop**. This record is
+its own docs-only PR (`docs/ui-ux-batch-u-series`) so that the nine task PRs
+never touch this file and cannot conflict on it; it is updated with the PR
+numbers and outcomes when the batch ends. Decisions the owner did not give are
+taken the conservative way and listed under "Assumptions" in each PR.
+
+Shared rules for the batch:
+
+- Every user-facing string changes in PT (pt-PT, formal register) and EN.
+- Visual changes carry before/after screenshots in `docs/ui-evidence/U0x/`.
+- Production data, infrastructure and secrets are not touched. A data change
+  ships as an Alembic revision in the PR and is flagged in its description.
+- **Migration order.** U04 and U05 each add an Alembic revision on top of
+  `0022_lock_events`. Two independent revisions on one parent leave `main`
+  with two heads, and `alembic upgrade head` then refuses to run. Both PRs
+  therefore carry `backend/alembic/HEAD` (the id of the one head) and
+  `backend/tests/test_migration_head.py` (one head, equal to that file): the
+  second PR to merge shows a conflict on `backend/alembic/HEAD` instead of
+  merging silently, and is fixed by re-pointing its `down_revision` at the
+  first one's revision.
+
+### U01 — Expiry dates without the year
+
+**Priority: P1. State: IN PROGRESS.** Branch: `fix/expiry-date-year`.
+The hour-bank banner on `/dashboard/packages` ("… expiram a 17 de nov.") and
+the other credit/pack expiry dates drop the year. Acceptance: every customer-
+and operator-facing pack or credit expiry date shows day, month and year in
+both locales ("17 de novembro de 2026" / "17 November 2026" in the banner);
+unit/component tests on the formatter and the banner.
+
+### U02 — Maintenance page while a deploy is in progress
+
+**Priority: P1. State: IN PROGRESS.** Branch: `feat/maintenance-page`.
+Visitors get Caddy's bare 502 while `deploy.sh` replaces the containers.
+Acceptance: a self-contained static page (inline CSS and logo, PT and EN on
+the same page, `geral@flowspace.pt`), served with **503 and `Retry-After`**
+whenever the app behind Caddy is unreachable; wired in the least invasive way
+the single-host Compose/Caddy deployment supports; proven by the local
+production-stack test; nothing applied to production — exact activation steps
+in the PR; alternatives described.
+
+### U03 — Room card actions misaligned
+
+**Priority: P1. State: IN PROGRESS.** Branch: `fix/room-card-alignment`.
+"Reservar Esta Sala" sits at a different height on each card when the cards
+have different numbers of tags. Acceptance: equal-height cards with the action
+pinned to the bottom regardless of tag count, title wrapping or description
+length, at mobile, tablet and desktop widths; a browser test measuring the
+button positions.
+
+### U04 — Copy, terminology and room details
+
+**Priority: P1. State: IN PROGRESS.** Branch: `feat/copy-terminology-room-details`.
+(a) the new venue description, PT and EN, two paragraphs; (b) the rentable
+unit is always "Sala/Salas" / "Room/Rooms" — no "Gabinete", "consultório",
+"office"; (c) no claim of air conditioning or soundproofing anywhere (tags,
+feature cards, descriptions, emails, SEO, the static site); (d) one tag set
+for every room, only what the descriptions and photos support; (e) capacity 4
+in every room; (f) four feature cards (Salas Equipadas, Reserva Online, Total
+Autonomia, Preços Flexíveis) on a 4/2/1 grid. Acceptance: both sites and both
+locales; the rows that live in the database (space description and tags, room
+tags and capacity) change through an Alembic data revision plus the seed and
+bootstrap defaults; the static site's generated files re-rendered.
+
+### U05 — Admin: the pay-as-you-go ("avulso") hourly price
+
+**Priority: P1. State: IN PROGRESS.** Branch: `feat/admin-payg-hourly-price`.
+The single-hour price is today each room's `hourly_rate`, edited room by
+room; there is no one price next to the packs. Acceptance: one
+organisation-level price, edited in the admin area next to the pack prices
+(positive, two decimals, EUR), read by everything that charges or shows the
+single-hour price; an Alembic revision seeds it from the current price so
+nothing changes on deploy; existing bookings and purchased packs keep what
+they were charged; integration tests for the endpoint, the charge paths and
+the seed.
+
+### U06 — Pack price per hour instead of "Poupe … face ao preço à hora"
+
+**Priority: P1. State: IN PROGRESS.** Branch: `feat/package-price-per-hour`.
+Acceptance: each pack shows its effective price per hour (price ÷ hours) next
+to the avulso price, formatted per locale ("12,50 €/hora · avulso: 15,00
+€/hora" / "€12.50/hour · pay-as-you-go: €15.00/hour"); a pack that is not
+cheaper per hour shows only its own price per hour. Reads the avulso price
+where it lives today (the rooms' rate); follows U05's value once that merges.
+
+### U07 — "Salas / Rooms" in the menu lands on the map
+
+**Priority: P1. State: IN PROGRESS.** Branch: `fix/rooms-nav-anchor`.
+Acceptance: the link ends with the "Salas Disponíveis / Available Rooms"
+heading at the top of the viewport, just below the sticky header — clicked
+from another page, loaded directly with the hash, and on mobile — and
+late-loading content (map iframe, photos) does not move it; a browser test.
+
+### U08 — "Agendar visita / Book a visit" page
+
+**Priority: P1. State: IN PROGRESS.** Branch: `feat/book-a-visit`.
+Acceptance: a page with its own route, linked from the hero (secondary
+button), "Como Funciona" and the footer, not from the top menu; the Help
+form's endpoint family, storage, rate limit and honeypot reused, the Help form
+itself unchanged; name, email, phone, profession, preferred weekdays, time
+window (08:00–22:00), optional message, required consent; validation on the
+client and the server; the inbox gets the details, the visitor a confirmation
+in their language; a success state; no new third-party service.
+
+### U09 — Booking confirmation email redesign
+
+**Priority: P1. State: IN PROGRESS.** Branch: `feat/booking-email-redesign`.
+Acceptance: heading and one line of confirmation first; Espaço, Sala, Data,
+Horário in a summary block; the address with a directions link; "Cancelar
+reserva" as a secondary action; the logo small (about 120 px) in the
+signature under "A equipa FlowSpace"; table layout with inline styles, 600 px,
+a plain-text alternative, alt text; PT and EN; the shared shell applied to the
+other transactional emails; rendered HTML/screenshots in the PR.
+
 ## Reusable agent assignments
 
 Use these when the user is ready to start a delivery assignment. They are
