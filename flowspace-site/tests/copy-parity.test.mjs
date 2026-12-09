@@ -56,6 +56,17 @@ test('the four benefits are the catalog benefits, in the catalog order', () => {
   ]);
 });
 
+// U04: the venue's description — what the app shows on the rooms page and
+// what `python -m app.bootstrap` writes — is the hero's two sentences as two
+// paragraphs, in both languages. backend/tests/test_bootstrap.py pins the
+// backend's copy to the same two keys of the facts file.
+test('the venue description in the facts file is the hero lede and support line', () => {
+  const business = JSON.parse(readFileSync(join(HERE, '..', 'assets', 'data', 'business.json'), 'utf8'));
+  const english = JSON.parse(readFileSync(join(HERE, '..', '..', 'frontend', 'lib', 'i18n', 'en.json'), 'utf8'));
+  assert.equal(business.venue_description, `${catalog.hero.description}\n${catalog.hero.support}`);
+  assert.equal(business.venue_description_en, `${english.hero.description}\n${english.hero.support}`);
+});
+
 test('neither site keeps an "O espaço" section', () => {
   assert.equal(catalog.theSpace, undefined);
   assert.doesNotMatch(html, /id="espaco"|#espaco/);

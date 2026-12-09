@@ -104,7 +104,9 @@ def included_text(business: dict) -> str:
     lower = lambda t: t if t[:1].isupper() and t[1:2].isupper() or t.startswith("Wi-Fi") else t[:1].lower() + t[1:]  # noqa: E731
     parts = []
     if common:
-        parts.append("Todas as salas têm " + " e ".join(lower(t) for t in common) + ".")
+        names = [lower(t) for t in common]
+        # "a, b e c": the last pair takes the "e", the rest commas.
+        parts.append("Todas as salas têm " + " e ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names) + ".")
     for r in rooms:
         own = [lower(t) for t in r["equipment"] if t not in common]
         if own:
@@ -574,8 +576,8 @@ def file_llms(business: dict) -> str:
     return "\n".join([
         f"# {business['brand_line']}",
         "",
-        f"> Gabinetes profissionais à hora em {a['locality']} ({a['sublocality']}, {a['municipality']}, Lisboa) para {business['audience']}: "
-        "salas equipadas reservadas apenas pelas horas necessárias, sem contratos nem caução, com reserva e pagamento online.",
+        f"> Salas profissionais à hora em {a['locality']} ({a['sublocality']}, {a['municipality']}, Lisboa) para {business['audience']}: "
+        "equipadas e reservadas apenas pelas horas necessárias, sem contratos nem caução, com reserva e pagamento online.",
         "",
         "## Factos",
         "",
