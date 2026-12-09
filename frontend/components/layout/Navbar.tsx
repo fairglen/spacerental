@@ -10,6 +10,8 @@ import { Menu, X, LifeBuoy, CalendarDays, Package, Receipt } from 'lucide-react'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { useHelp } from '@/components/help/HelpProvider'
 import { useOrg } from '@/contexts/OrgContext'
+import { useSingleSpace } from '@/lib/hooks/useSingleSpace'
+import { browseHref } from '@/lib/navigation'
 import { useT } from '@/lib/i18n'
 import { LocaleSwitcher } from '@/components/layout/LocaleSwitcher'
 import { AccountMenu } from '@/components/layout/AccountMenu'
@@ -31,8 +33,10 @@ export function Navbar() {
   const { openHelp } = useHelp()
   const pathname = usePathname()
   const isSignedIn = status === 'authenticated'
+  // U07: with one space the link lands on the rooms, below the venue and its map.
+  const { mode } = useSingleSpace()
   const navLinks = [
-    { href: '/spaces', label: <SpaceModeText single="navbar.rooms_link" multi="navbar.spaces_link" /> },
+    { href: browseHref(mode), label: <SpaceModeText single="navbar.rooms_link" multi="navbar.spaces_link" /> },
     { href: '/#como-funciona', label: t('navbar.how_it_works_link') },
     { href: '/#precos', label: t('navbar.pricing_link') },
   ]

@@ -78,6 +78,29 @@ describe('Space page — selecting a room (B27)', () => {
   })
 })
 
+// U07: "Salas" in the menu is /spaces#salas, and the heading it names only
+// exists once the rooms have loaded.
+describe('Space page — arriving on #salas (U07)', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  it('lands on the rooms heading once the rooms are there', async () => {
+    window.history.replaceState(null, '', '/spaces/s-1#salas')
+    renderPage()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    const heading = await screen.findByRole('heading', { name: 'Salas Disponíveis' })
+    expect(heading).toHaveAttribute('id', 'salas')
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' }))
+    expect(scrollIntoView.mock.instances[0]).toBe(heading)
+    expect(document.activeElement).toBe(heading)
+  })
+
+  it('stays where it is without the hash', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Salas Disponíveis' })
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+})
+
 describe('Space page — location header (C10)', () => {
   it('shows the address through SpaceLocation, with directions', async () => {
     vi.mocked(spacesApi.get).mockResolvedValue({

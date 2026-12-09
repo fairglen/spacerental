@@ -70,7 +70,8 @@ test.describe('single-space mode', () => {
   test('/spaces is the rooms view, and back from it does not loop', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('navigation').getByRole('link', { name: /^Salas$/ }).click()
-    await expect(page).toHaveURL(/\/spaces$/)
+    // U07: the link names the rooms heading; rooms-anchor.spec.ts is about where it lands.
+    await expect(page).toHaveURL(/\/spaces#salas$/)
     await expect(page.getByRole('button', { name: /Reservar Esta Sala/i }).first()).toBeVisible({ timeout: 15000 })
     await page.goBack()
     await expect(page).toHaveURL(/\/$/)
