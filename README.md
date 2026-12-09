@@ -309,6 +309,14 @@ inspect the diff before deciding whether a migration or metadata repair is neede
 - Pack redemption confirms immediately and restores hours on eligible
   cancellation. Customer signup joins the configured location as a member (C01).
   The complete isolated package redemption/cancellation journey remains C02.
+- **One avulso price per organisation** (U05): the price of an hour booked
+  without a pack is `organizations.payg_hourly_rate`, edited in Admin →
+  Pacotes ("Preço avulso") next to the pack prices, and the same in every
+  room. Every charge and every room payload reads it through
+  `Room.effective_hourly_rate`; a booking keeps the price it was made at
+  (`bookings.hourly_rate`), so a change never reprices what exists. An
+  organisation that never set one (its rooms had different prices when
+  migration 0024 ran) keeps charging each room's own rate until it does.
 - **Booking is hourly only**: one or more contiguous hours, picked on a day
   ("Dia") or week ("Semana") calendar view. The week is the default from 1024px
   up, the day below; the customer's own choice sticks for the browser session.
@@ -544,7 +552,8 @@ BOOKING_MAX_ADVANCE_DAYS=7 docker compose up -d --build backend frontend
 ```
 
 Cancelling a paid booking never refunds money (K01): the paid hours —
-`total_amount / hourly_rate` — go to the customer's hour bank as a
+`total_amount / hourly_rate`, at the price the booking was made at (U05) — go
+to the customer's hour bank as a
 "Crédito — cancelamento de <data>" row that spends like any pack, valid for
 `CANCELLATION_CREDIT_VALIDITY_DAYS` (default 365; Compose hands it to the
 frontend as `NEXT_PUBLIC_CANCELLATION_CREDIT_VALIDITY_DAYS` for the cancel

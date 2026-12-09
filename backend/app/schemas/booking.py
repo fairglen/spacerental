@@ -32,6 +32,9 @@ class BookingOut(BaseModel):
     # For `hourly` and `mixed`, the money charged; for `package`, the slot's
     # value (no charge — the pack was paid for earlier).
     total_amount: Decimal
+    # U05: the price of one hour when the booking was made — what a
+    # cancellation credit is computed with, whatever the price is today.
+    hourly_rate: Decimal | None = None
     # Hours of this booking paid with prepaid pack hours (C13): 0 for
     # `hourly`, the whole duration for `package`, in between for `mixed`.
     package_hours_used: Decimal = Decimal(0)

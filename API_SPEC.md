@@ -99,6 +99,10 @@ Each room carries `availability_rules: [{ day_of_week, open_time, close_time }]`
 (V06): its active opening windows, weekday 0 = Monday, times in UTC like every
 rule (R01). "Onde estamos" derives the space's hours from their union. The
 list endpoint (`GET /spaces`) does not load rooms.
+Each room's `hourly_rate` is the price a booking in it is charged at **now**
+(U05): the organisation's avulso price when it has one (the same in every
+room, `PUT /admin/pricing`), the room's own rate otherwise. No client needs a
+second source for the single-hour price.
 
 ### GET /rooms/:id/availability
 Query: `?date=YYYY-MM-DD` — the SPACE's local date (R01) — or, since P1.4,
@@ -238,8 +242,12 @@ caller's own lapsed holds if the sweeper has not yet, and writes nothing
 otherwise.
 
 ### POST /bookings
-Create a booking. `payment_method` selects how it is paid for and therefore
-what comes back:
+Create a booking. The price of an hour is the room's `hourly_rate` as
+`GET /spaces/:id` shows it (U05: the organisation's avulso price, or the
+room's own while the organisation has none); it is copied to the booking's
+`hourly_rate` and never read again from the room, so a later price change
+does not touch the booking. `payment_method` selects how it is paid for and
+therefore what comes back:
 
 - `hourly` (default) — the booking is `pending` and `checkout_url` points at the
   Checkout Session that will confirm it via webhook.
@@ -301,7 +309,9 @@ all of an `hourly` or `manual` one, the paid hours of a `mixed` one — comes
 back as hours in the customer's bank, never as a refund: one
 `UserPackagePurchase` with `source: "cancellation_credit"`, `package: null`,
 `source_booking_id` = the booking, `hours_total = hours_remaining =
-total_amount / room.hourly_rate` (to 0.01), `amount_paid = total_amount` (so
+total_amount / booking.hourly_rate` (to 0.01; the price the booking was made
+at, U05 — a 2-hour booking paid at 11 € is 2 hours of credit whatever an hour
+costs on the day it is cancelled), `amount_paid = total_amount` (so
 money reports still add up), and `expires_at` = now +
 `CANCELLATION_CREDIT_VALIDITY_DAYS` (default 365). Only a `confirmed` or
 `completed` booking with `total_amount > 0` is credited: an unpaid hold, an
@@ -654,7 +664,11 @@ never build these URLs: they arrive ready-made in `photos`.
 
 ### POST /admin/spaces/:id/rooms
 Add a room to a space.
-Body: `{ name, description, capacity, hourly_rate, color, amenities?, images? }`
+Body: `{ name, description, capacity, hourly_rate?, color, amenities?, images? }`
+`hourly_rate` (U05): once the organisation has an avulso price
+(`PUT /admin/pricing`) the room takes it — leave the field out; a different
+value is `409`. While the organisation has none the field is required (`422`
+without it) and is that room's own price, as before.
 `description` is the operator's **internal note** since V03 ("Notas internas
 (não visíveis ao cliente)" in the admin): it is still returned by the public
 room endpoints for compatibility but no customer screen renders it — the
@@ -682,6 +696,9 @@ not while bookings still hold future slots in it: then **409** with
 customer_email, customer_name }] }` (soonest first, at most 20; `total` is the
 true count) and the room stays active. Move or cancel them first.
 `is_active: true` is always accepted.
+`hourly_rate` (U05) can only be changed while the organisation has no avulso
+price; once it has one, a value other than that price is `409` — the price is
+edited for every room at once with `PUT /admin/pricing`.
 
 ### POST /admin/rooms/:id/availability
 Set availability rules for a room.
@@ -722,7 +739,8 @@ notes? }`. The customer must be a member of `org_id` and the room in it (else
 `404`); the same validity and conflict checks as a customer booking (`400`,
 `409`), but no 24h rule. Created `confirmed` with `payment_method: "manual"`,
 an access code and the confirmation email. `total_amount` is the slot's value
-for the record; nothing is charged. Response `201`: `{ booking: AdminBooking }`.
+for the record — at the same single price a customer would pay (U05), kept on
+the booking as `hourly_rate`; nothing is charged. Response `201`: `{ booking: AdminBooking }`.
 
 ### POST /admin/bookings/:id/mark-paid
 Body: `{ reason }` (required). A `pending` or `expired` `hourly`/`mixed` hold
@@ -896,6 +914,36 @@ List packages for this org.
 Create a package.
 Body: `{ name, hours, price, validity_days }`
 
+### GET /admin/pricing · PUT /admin/pricing
+The avulso (pay-as-you-go) price of one hour, one per organisation (U05) —
+what a booking costs when no pack pays for it, in every room. Admins and the
+owner, like the pack prices.
+
+`GET` → `{ pricing: { hourly_rate, currency, room_rates } }`. `hourly_rate`
+is a decimal string (`"15.00"`) or `null` while the organisation has no single
+price; then each room still charges its own rate and `room_rates` lists the
+distinct ones, lowest first (`["12.00", "15.00", "18.00"]`). With a price set,
+`room_rates` is just that price. `currency` is the one every charge is made
+in (`STRIPE_CURRENCY`, `"EUR"`).
+
+`PUT` body `{ hourly_rate }` — positive, at most two decimals, below
+100 000 000; anything else (`0`, a negative, `12.345`, text, `null`) is `422`.
+Answers like `GET`. It applies to bookings made from then on and to every
+price the app shows (each room's `hourly_rate`). Nothing that exists is
+repriced: a booking keeps its `total_amount` and the `hourly_rate` it was
+made at (an unpaid hold is still paid at the amount its Checkout was opened
+for; a cancellation credit is computed with the booking's own price), a
+purchased pack its hours and `amount_paid`. Audited on the organisation as
+`pricing.update` with the price before and after
+(`GET /admin/audit?entity_type=organization`). There is no way back to
+"no price": per-room prices end with the first `PUT`.
+
+The rooms' own `hourly_rate` column is kept equal to the price in the same
+transaction — only for the release before U05, which reads nothing else
+(a rolled-back deploy must keep charging what the operator last set).
+Migration `0024_payg_hourly_rate` seeds the price from the rooms where they
+all agree and leaves it `null` where they differ.
+
 ---
 
 ## Data Types
@@ -939,6 +987,8 @@ type Room = {
   name: string
   description: string          // operator's internal note (V03); not rendered to customers
   capacity: number
+  // What an hour in this room costs now (U05): the organisation's avulso
+  // price when it has one, the room's own rate otherwise.
   hourly_rate: number
   images: string[]
   availability_rules?: { day_of_week: number; open_time: string; close_time: string }[]  // on GET /spaces/:id (V06)
@@ -958,6 +1008,10 @@ type Booking = {
   // `hourly`/`mixed`: the money charged. `package`: the slot's value (nothing
   // was charged; the pack was paid for earlier). Revenue sums hourly + mixed.
   total_amount: number
+  // The price of one hour when the booking was made (U05); a cancellation
+  // credit is computed with it. null only on a row written by a release
+  // older than U05.
+  hourly_rate: number | null
   // Hours paid with the linked pack: 0 for `hourly`, the whole duration for
   // `package`, strictly in between for `mixed`. Fixed at creation.
   package_hours_used: number

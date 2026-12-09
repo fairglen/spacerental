@@ -606,7 +606,9 @@ async def admin_create_booking(
         end_time=body.end_time,
         duration_hours=duration,
         # The slot's value, for the record; nothing is charged through here.
-        total_amount=duration * room.hourly_rate,
+        # U05: at the one price in force, kept on the booking like any other.
+        total_amount=duration * room.effective_hourly_rate,
+        hourly_rate=room.effective_hourly_rate,
         status=BookingStatus.confirmed,
         payment_method=PaymentMethod.manual,
         notes=body.notes,
