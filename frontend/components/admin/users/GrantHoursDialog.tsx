@@ -70,7 +70,7 @@ export function GrantHoursDialog({ open, userLabel, packages, busy, error, onSub
           </div>
           <div>
             <Label htmlFor="grant-reason">Motivo</Label>
-            <Textarea id="grant-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="mt-1" placeholder="ex: compensação pela avaria do ar condicionado" />
+            <Textarea id="grant-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="mt-1" placeholder="ex: compensação por uma falha no Wi-Fi" />
           </div>
           <div>
             <Label htmlFor="grant-expires">Válidas até (opcional)</Label>

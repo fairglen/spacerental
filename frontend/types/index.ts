@@ -14,6 +14,8 @@ export type Space = {
   org_id: string
   name: string
   description: string | null
+  // The description in English (U04); absent or null = show `description`.
+  description_en?: string | null
   address: string
   city: string
   postal_code?: string | null

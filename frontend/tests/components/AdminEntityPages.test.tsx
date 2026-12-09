@@ -434,6 +434,25 @@ describe('Review on #65 — clearing fields and the space clock', () => {
     await waitFor(() => expect(adminApi.updateSpace).toHaveBeenCalledWith('s-1', expect.objectContaining({ description: null, address: 'Rua', city: 'Lisboa' }), expect.anything()))
   })
 
+  // U04: the description has an English twin; blank means "show the Portuguese one".
+  it('the space page loads the English description, saves an edit and sends a blank one as null', async () => {
+    nav.params = { id: 's-1' }
+    vi.mocked(adminApi.getSpace).mockResolvedValue({ space: { ...space, description: 'Salas equipadas.', description_en: 'Fully equipped rooms.', address: 'Rua', city: 'Lisboa', rooms: [] }, photo_count: 0, bookings: { total: 0, upcoming: 0 } })
+    vi.mocked(adminApi.updateSpace).mockResolvedValue(space)
+    const user = userEvent.setup()
+    renderPage(<AdminSpacePage />)
+    await screen.findByRole('heading', { level: 1, name: /Espaço Calmo/ })
+    const english = screen.getByLabelText('Descrição em inglês')
+    await waitFor(() => expect(english).toHaveValue('Fully equipped rooms.'))
+    await user.clear(english)
+    await user.type(english, 'Equipped rooms.')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(adminApi.updateSpace).toHaveBeenLastCalledWith('s-1', expect.objectContaining({ description: 'Salas equipadas.', description_en: 'Equipped rooms.' }), expect.anything()))
+    await user.clear(screen.getByLabelText('Descrição em inglês'))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(adminApi.updateSpace).toHaveBeenLastCalledWith('s-1', expect.objectContaining({ description_en: null }), expect.anything()))
+  })
+
   it('a customer without a name can still be saved; a blank name is null', async () => {
     nav.params = { id: 'u-1' }
     vi.mocked(adminApi.getUser).mockResolvedValue({ user: { ...orgUser, name: null }, bookings: [], purchases: [], balance: { hours_available: 0, hours_expiring_next: null }, support_requests: [] })

@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatCurrency, cn } from '@/lib/utils'
-import { useT } from '@/lib/i18n'
+import { useLocale, useT } from '@/lib/i18n'
+import { amenityLabel } from '@/lib/spaceText'
 import { PhotoCarousel } from '@/components/spaces/PhotoCarousel'
 import type { Room } from '@/types'
 
@@ -24,6 +25,7 @@ export function RoomCard({ room, onBook, href, selected = false }: RoomCardProps
   // Catalog strings because the card now also appears on the landing page,
   // which has the locale switcher; the Portuguese wording is unchanged.
   const t = useT()
+  const [locale] = useLocale()
   return (
     <Card data-testid="room-card" className={cn('hover:shadow-md transition-shadow', selected && 'ring-2 ring-primary border-primary')}>
       <PhotoCarousel
@@ -56,7 +58,7 @@ export function RoomCard({ room, onBook, href, selected = false }: RoomCardProps
         {/* V03: the photos say what the room is like; `description` is the operator's internal note now. */}
         <div className="flex flex-wrap gap-1 mb-4">
           {room.amenities.slice(0, 3).map((a) => (
-            <Badge key={a} variant="secondary" className="text-xs">{a}</Badge>
+            <Badge key={a} variant="secondary" className="text-xs">{amenityLabel(a, locale)}</Badge>
           ))}
         </div>
         {href ? (

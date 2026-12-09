@@ -44,6 +44,23 @@ describe('spacesApi.getWithPackages (P1.2)', () => {
   })
 })
 
+describe('a space\'s English description (U04)', () => {
+  it('reaches the caller untouched from the list, the detail and the admin update', async () => {
+    const space = { id: 's-1', org_id: 'o-1', name: 'A', description: 'Salas.', description_en: 'Rooms.', images: [], amenities: ['Wi-Fi'] }
+    const get = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve({ data: url === '/spaces' ? { spaces: [space] } : { space, rooms: [] } }),
+    )
+    const put = vi.fn().mockResolvedValue({ data: { space: { ...space, description_en: null } } })
+    const mockApi = { get, put } as any
+    expect((await spacesApi.list(mockApi))[0].description_en).toBe('Rooms.')
+    expect((await spacesApi.get('s-1', mockApi)).space.description_en).toBe('Rooms.')
+    // An explicit null clears it; the wrapper sends and returns it as it is.
+    const updated = await adminApi.updateSpace('s-1', { description_en: null }, mockApi)
+    expect(put).toHaveBeenCalledWith('/admin/spaces/s-1', { description_en: null })
+    expect(updated.description_en).toBeNull()
+  })
+})
+
 describe('range reads (P1.4)', () => {
   it('spacesApi.getAvailabilityRange asks for from/to and unwraps the slots', async () => {
     const slots = [{ start: '2030-08-12T09:00:00Z', end: '2030-08-12T10:00:00Z', available: true, reason: null }]

@@ -13,7 +13,8 @@ import { PhotoMosaic } from '@/components/spaces/PhotoMosaic'
 import { ContactNote } from '@/components/booking/ContactNote'
 import { PaymentNotice, paymentOutcomeOf, type PaymentOutcome } from '@/components/booking/PaymentNotice'
 import { parseSlotParams } from '@/lib/bookingDeepLink'
-import { useT } from '@/lib/i18n'
+import { useLocale, useT } from '@/lib/i18n'
+import { amenityLabel, spaceDescription } from '@/lib/spaceText'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Room } from '@/types'
@@ -65,6 +66,7 @@ export function SpaceRoomsSkeleton() {
  */
 export function SpaceRoomsView({ spaceId }: { spaceId: string }) {
   const t = useT()
+  const [locale] = useLocale()
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null)
   const [bookingStart, setBookingStart] = useState<Date | null>(null)
   const [bookingEnd, setBookingEnd] = useState<Date | null>(null)
@@ -166,6 +168,7 @@ export function SpaceRoomsView({ spaceId }: { spaceId: string }) {
   if (isLoading) return <SpaceRoomsSkeleton />
 
   const { space, rooms, contact } = data ?? { space: null, rooms: [], contact: null }
+  const description = space ? spaceDescription(space, locale) : null
 
   return (
     <>
@@ -173,9 +176,11 @@ export function SpaceRoomsView({ spaceId }: { spaceId: string }) {
         <div className="bg-white border-b border-border py-10">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <h1 className="text-3xl font-bold text-foreground">{space?.name}</h1>
-            {space?.description && <p className="mt-3 text-muted-foreground max-w-2xl">{space.description}</p>}
+            {/* U04: the operator's paragraphs keep their line breaks; the
+                English text when the page is read in English. */}
+            {description && <p className="mt-3 text-muted-foreground max-w-2xl whitespace-pre-line">{description}</p>}
             <div className="flex flex-wrap gap-2 mt-3">
-              {space?.amenities.map((a) => <Badge key={a} variant="secondary">{a}</Badge>)}
+              {space?.amenities.map((a) => <Badge key={a} variant="secondary">{amenityLabel(a, locale)}</Badge>)}
             </div>
             {/* Where it is, how to reach it and when it is open (V06). */}
             {space && <WhereWeAre space={space} rooms={rooms} contact={contact} className="mt-6" />}

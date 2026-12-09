@@ -117,6 +117,34 @@ describe('Space page in English', () => {
     expect(screen.getByText('Selected room')).toBeVisible()
     expect(document.body.textContent).not.toMatch(/Reservar|Comprar|Os meus|Não tem|Entrar|Disponibilidade/)
   })
+
+  // U04: the venue's description and the tags are rows, not catalog keys.
+  it('shows the English description and names the known tags in English', async () => {
+    vi.mocked(spacesApi.get).mockResolvedValue({
+      space: { ...space, description: 'Salas equipadas.\nUm espaço partilhado.', description_en: 'Fully equipped rooms.\nA shared space.', amenities: ['Wi-Fi'] },
+      rooms: [{ ...roomA, amenities: ['Poltronas confortáveis', 'Secretária', 'Marquesa'] }],
+    })
+    setLocale('en')
+    renderPage()
+    await screen.findByRole('button', { name: 'Book This Room' })
+    const description = screen.getByText(/Fully equipped rooms\./)
+    expect(description).toHaveTextContent('A shared space.')
+    // Two paragraphs typed as one text: the line break is kept.
+    expect(description).toHaveClass('whitespace-pre-line')
+    expect(screen.queryByText(/Salas equipadas/)).not.toBeInTheDocument()
+    expect(screen.getByText('Comfortable armchairs')).toBeVisible()
+    expect(screen.getByText('Desk')).toBeVisible()
+    // A tag the app has no English name for is shown as the operator typed it.
+    expect(screen.getByText('Marquesa')).toBeVisible()
+  })
+
+  it('falls back to the Portuguese description when the space has no English one', async () => {
+    vi.mocked(spacesApi.get).mockResolvedValue({ space: { ...space, description: 'Salas equipadas.' }, rooms: [roomA] })
+    setLocale('en')
+    renderPage()
+    await screen.findByRole('button', { name: 'Book This Room' })
+    expect(screen.getByText('Salas equipadas.')).toBeVisible()
+  })
 })
 
 // V03: photos instead of descriptions. The field stays in the API and the

@@ -11,7 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useT } from '@/lib/i18n'
+import { useLocale, useT } from '@/lib/i18n'
+import { amenityLabel, spaceDescription } from '@/lib/spaceText'
 import type { Space } from '@/types'
 
 // Enough for a landing page; a space with more rooms links to the full view.
@@ -90,6 +91,7 @@ function SingleSpaceRooms({ space }: { space: Space }) {
 
 function SpacesPreview({ spaces }: { spaces: Space[] }) {
   const t = useT()
+  const [locale] = useLocale()
   return (
     <>
       <SectionHeading title={t('spaceCards.section_title')} description={t('spaceCards.section_description')} />
@@ -104,10 +106,10 @@ function SpacesPreview({ spaces }: { spaces: Space[] }) {
               <p className="text-xs text-muted-foreground">{space.city}</p>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{space.description}</p>
+              <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{spaceDescription(space, locale)}</p>
               <div className="flex flex-wrap gap-1 mb-4">
                 {space.amenities.slice(0, 3).map((a) => (
-                  <Badge key={a} variant="secondary" className="text-xs">{a}</Badge>
+                  <Badge key={a} variant="secondary" className="text-xs">{amenityLabel(a, locale)}</Badge>
                 ))}
               </div>
               <Link href={`/spaces/${space.id}`}>
