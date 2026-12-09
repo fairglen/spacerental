@@ -234,6 +234,8 @@ class TestThePricingEndpoint:
     ):
         await _put_price(client, admin_headers, test_org, "12.00")
         await _put_price(client, admin_headers, test_org, "13.50")
+        # The price already in force, saved again: nothing changed, no row.
+        await _put_price(client, admin_headers, test_org, "13.50")
 
         rows = (
             (
@@ -253,6 +255,21 @@ class TestThePricingEndpoint:
         assert {(r.org_id, r.entity_type, r.entity_id, r.actor_user_id) for r in rows} == {
             (test_org.id, "organization", test_org.id, admin_user.id)
         }
+
+    async def test_saving_the_price_in_force_again_realigns_a_room_that_drifted(
+        self, client, admin_headers, test_org, test_room, db_session
+    ):
+        """A room's own column edited behind the API's back (or by the
+        release before U05 during a rollback) comes back into line."""
+        await _put_price(client, admin_headers, test_org, "15.00")
+        await db_session.execute(
+            update(Room).where(Room.id == test_room.id).values(hourly_rate=Decimal("9.00"))
+        )
+        await db_session.commit()
+
+        await _put_price(client, admin_headers, test_org, "15.00")
+
+        assert (await _row(db_session, Room, test_room.id)).hourly_rate == Decimal("15.00")
 
     async def test_an_admin_who_is_not_the_owner_may_set_it_like_a_pack_price(
         self, client, test_org, test_room, db_session

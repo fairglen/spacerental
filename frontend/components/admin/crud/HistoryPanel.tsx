@@ -26,6 +26,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'role.set': 'Função alterada', 'membership.remove': 'Removido do espaço', anonymise: 'Anonimizado',
   suspend: 'Suspenso', reactivate: 'Reativado', 'password_reset.send': 'Ligação de recuperação enviada',
   'password.set': 'Password definida', 'expiry.extend': 'Validade prolongada', adjust: 'Horas ajustadas',
+  'pricing.update': 'Preço avulso alterado',
 }
 
 export function actionLabel(action: string) {

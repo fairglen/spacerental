@@ -14,7 +14,7 @@ import type {
   OrganizationSettings, OrganizationSettingsPatch, PublicContact, EmailStatus, EmailTestResult,
   BillingDetails, BillingPeriod, BillingSummary, BillingStatement, InvoicedFilter,
   Invoice, InvoiceFilters, InvoiceCreateBody, InvoiceUpdateBody, MyInvoice,
-  CustomerPin, AdminAccess, AccessEvent, AccessReport, BookingAccess,
+  CustomerPin, AdminAccess, AccessEvent, AccessReport, BookingAccess, Pricing,
 } from '@/types'
 
 // Relative by default (/backend/api/v1): the browser calls the API through
@@ -63,7 +63,7 @@ export type Api = ReturnType<typeof createAuthenticatedApi>
 export const DECIMAL_FIELDS = {
   space: ['latitude', 'longitude'],
   room: ['hourly_rate'],
-  booking: ['total_amount', 'duration_hours', 'package_hours_used'],
+  booking: ['total_amount', 'duration_hours', 'package_hours_used', 'hourly_rate'],
   pkg: ['price'],
   purchase: ['hours_total', 'hours_used', 'hours_remaining'],
 } as const
@@ -101,9 +101,16 @@ function normBooking<T extends Booking>(b: T): T {
     total_amount: num(b.total_amount),
     duration_hours: num(b.duration_hours),
     package_hours_used: num(b.package_hours_used),
+    // U05: null stays null — a booking older than the column has no price of
+    // its own, and 0 would read as "free".
+    ...(b.hourly_rate !== undefined ? { hourly_rate: numOrNull(b.hourly_rate) } : {}),
     package_debits: b.package_debits?.map((d) => ({ ...d, hours: num(d.hours) })),
     room: b.room ? normRoom(b.room) : b.room,
   }
+}
+
+function normPricing(p: { hourly_rate?: unknown; currency: string; room_rates?: unknown[] }): Pricing {
+  return { hourly_rate: numOrNull(p.hourly_rate), currency: p.currency, room_rates: (p.room_rates ?? []).map(num) }
 }
 
 function normBalance(b: PackageBalance): PackageBalance {
@@ -485,6 +492,13 @@ export const adminApi = {
 
   updatePackage: (id: string, data: Partial<Package>, api: Api) =>
     api.put<{ package: Package }>(`/admin/packages/${id}`, data).then(r => normPackage(r.data.package)),
+
+  // U05: the avulso hourly price, one per organisation, next to the packs.
+  getPricing: (api: Api): Promise<Pricing> =>
+    api.get<{ pricing: Pricing }>('/admin/pricing').then(r => normPricing(r.data.pricing)),
+  // The amount travels as a decimal string ("12.50"): money is never a float.
+  updatePricing: (hourlyRate: string, api: Api): Promise<Pricing> =>
+    api.put<{ pricing: Pricing }>('/admin/pricing', { hourly_rate: hourlyRate }).then(r => normPricing(r.data.pricing)),
 
   // ── Photos (C14/C15) ──────────────────────────────────────────────────
   // Every photo call answers with the updated room or space; the photo manager

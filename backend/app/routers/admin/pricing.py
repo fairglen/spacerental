@@ -84,6 +84,7 @@ async def admin_update_pricing(
     if org is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
     before = _audit_values(org, org.payg_hourly_rate)
+    changed = org.payg_hourly_rate != body.hourly_rate
     org.payg_hourly_rate = body.hourly_rate
     # The rooms' own copies, for the release that reads only them (see the
     # module docstring).
@@ -95,15 +96,18 @@ async def admin_update_pricing(
     )
     await db.flush()
     await db.refresh(org)
-    await audit.record(
-        db,
-        actor=admin,
-        org_id=org_id,
-        entity=org,
-        action="pricing.update",
-        before=before,
-        after=_audit_values(org, org.payg_hourly_rate),
-    )
+    # Saving the price already in force changes nothing worth a line in the
+    # trail (the rooms' copies above are realigned either way).
+    if changed:
+        await audit.record(
+            db,
+            actor=admin,
+            org_id=org_id,
+            entity=org,
+            action="pricing.update",
+            before=before,
+            after=_audit_values(org, org.payg_hourly_rate),
+        )
     payload = {"pricing": await _pricing_out(db, org)}
     # Commit before responding: the admin screen refetches the rooms the
     # moment it has the answer, on another connection.

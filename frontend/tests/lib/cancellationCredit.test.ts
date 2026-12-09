@@ -1,5 +1,33 @@
 import { describe, it, expect } from 'vitest'
-import { purchaseLabel, purchaseSourceLabels, PURCHASE_SOURCE_LABELS } from '@/lib/cancellationCredit'
+import { creditHoursFor, purchaseLabel, purchaseSourceLabels, PURCHASE_SOURCE_LABELS } from '@/lib/cancellationCredit'
+import type { Booking } from '@/types'
+
+// U05: the cancel dialog states the credit the backend will create — the
+// hours paid for at the price the booking was made at, not at today's.
+describe('creditHoursFor', () => {
+  const paid: Booking = {
+    id: 'b-1', org_id: 'org', room_id: 'r-1', user_id: 'u-1', start_time: '2030-03-04T10:00:00Z', end_time: '2030-03-04T12:00:00Z',
+    duration_hours: 2, total_amount: 22, hourly_rate: 11, status: 'confirmed', payment_method: 'hourly', created_at: '', access_code: null,
+    // The room shows today's price: it went up after the booking was made.
+    room: { id: 'r-1', space_id: 's', org_id: 'org', name: 'Sala A', description: '', capacity: 4, hourly_rate: 15, images: [], amenities: [], color: '#A8D5BA', is_active: true },
+  }
+
+  it('divides by the booking\'s own price, so two paid hours stay two after a price change', () => {
+    expect(creditHoursFor(paid)).toBe(2)
+  })
+
+  it('falls back to the room\'s price for a booking that carries none (older than U05)', () => {
+    expect(creditHoursFor({ ...paid, hourly_rate: null, total_amount: 30 })).toBe(2)
+    const { hourly_rate: _omitted, ...older } = paid
+    expect(creditHoursFor({ ...older, total_amount: 30 })).toBe(2)
+  })
+
+  it('credits nothing for a pack booking, an unpaid hold or a zero amount', () => {
+    expect(creditHoursFor({ ...paid, payment_method: 'package' })).toBeNull()
+    expect(creditHoursFor({ ...paid, status: 'pending', hold_expires_at: '2030-03-04T09:00:00Z' })).toBeNull()
+    expect(creditHoursFor({ ...paid, total_amount: 0 })).toBeNull()
+  })
+})
 
 // B65: the bank-card label in both languages; the operator's constant stays Portuguese.
 describe('purchaseLabel', () => {
