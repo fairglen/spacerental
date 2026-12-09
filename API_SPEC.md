@@ -37,7 +37,7 @@ generous; they live in `backend/app/schemas/bounds.py`.
 | Field | Bound |
 |---|---|
 | Names (user, space, room, package) | 1 to 255 characters; a user's name may be empty |
-| `city`, `address`, `description` | 100, 500, 5000 characters |
+| `city`, `address`, `description`, `description_en` | 100, 500, 5000, 5000 characters |
 | `notes` (booking, series) | 2000 characters |
 | `amenities`, `images` | at most 50 entries; 100 and 500 characters each; images are `http(s)` URLs |
 | `color` | `#RRGGBB` |
@@ -49,8 +49,8 @@ generous; they live in `backend/app/schemas/bounds.py`.
 | Admin list `page` | 1 to 1000000 |
 
 No string may contain a NUL byte. On `PUT`, an omitted field is left as it is;
-an explicit `null` is accepted only for `description`, `address` and `city`,
-which it clears.
+an explicit `null` is accepted only for `description`, `description_en`,
+`address` and `city`, which it clears.
 
 ## Public Endpoints
 
@@ -562,7 +562,13 @@ All spaces for admin's org.
 
 ### POST /admin/spaces
 Create a space.
-Body: `{ name, description?, address?, city?, postal_code?, latitude?, longitude?, timezone?, images?, amenities? }`
+Body: `{ name, description?, description_en?, address?, city?, postal_code?, latitude?, longitude?, timezone?, images?, amenities? }`
+
+`description_en` (U04) is the description in English, shown to a customer
+who reads the app in English; `null` or omitted, the app shows `description`.
+`PUT /admin/spaces/:id` accepts it too. `amenities` are free text in
+Portuguese; the app has English names for the tags it writes itself
+(`frontend/lib/spaceText.ts`) and shows any other tag as typed.
 
 `timezone` (R01) is an IANA zone name (`Europe/Lisbon` by default; 422 for a
 name the backend cannot resolve): the clock every room's availability rules
@@ -906,6 +912,7 @@ type Space = {
   org_id: string
   name: string
   description: string
+  description_en: string | null   // the description in English (U04); null = show `description`
   address: string | null
   city: string | null
   postal_code: string | null

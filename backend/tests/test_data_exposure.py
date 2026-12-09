@@ -26,10 +26,12 @@ API = "/api/v1"
 # address is public by nature, and the customer-facing map needs the point.
 # `photos` was published deliberately by C14: customers see them. Each entry is
 # `{id, url, thumb_url, width, height}` — storage keys never leave the API.
+# `description_en` was published deliberately by U04: the description in
+# English, for customers who read the app in English.
 SPACE_FIELDS = {
-    "id", "org_id", "name", "description", "address", "city", "postal_code", "latitude",
-    "longitude", "timezone", "images", "photos", "amenities", "is_active", "created_at",
-    "updated_at", "rooms",
+    "id", "org_id", "name", "description", "description_en", "address", "city", "postal_code",
+    "latitude", "longitude", "timezone", "images", "photos", "amenities", "is_active",
+    "created_at", "updated_at", "rooms",
 }  # fmt: skip
 ROOM_FIELDS = {
     "id", "space_id", "org_id", "name", "description", "capacity", "hourly_rate", "images",
