@@ -141,7 +141,7 @@
     "bank_title": "Banco de horas",
     "bank_available": "{hours} disponíveis",
     "bank_expiring": "{hours} expiram a {date}.",
-    "bank_expiring_date_format": "d 'de' MMM",
+    "bank_expiring_date_format": "d 'de' MMMM 'de' yyyy",
     "pending_title": "Pagamento pendente",
     "pending_note": "O pagamento não foi concluído. Retome-o ou cancele a compra.",
     "pending_resume": "Retomar pagamento",
