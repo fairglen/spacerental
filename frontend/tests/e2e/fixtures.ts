@@ -146,7 +146,7 @@ export async function loginAs(
 export async function createRoom(
   api: APIRequestContext,
   admin: Admin,
-  opts: { name?: string; hourlyRate?: string; capacity?: number; color?: string } = {},
+  opts: { name?: string; hourlyRate?: string; capacity?: number; color?: string; amenities?: string[] } = {},
 ): Promise<Room> {
   const name = opts.name ?? `E2E ${base.info().titlePath[0]?.replace(/\.spec\.ts$/, '') ?? 'room'} ${randomUUID().slice(0, 6)}`
   const org = { org_id: admin.orgId }
@@ -154,7 +154,7 @@ export async function createRoom(
     await api.post(`${API_URL}/admin/spaces/${admin.spaceId}/rooms`, {
       params: org,
       headers: auth(admin.token),
-      data: { name, description: 'Sala temporária dos testes de browser', capacity: opts.capacity ?? 4, hourly_rate: opts.hourlyRate ?? ROOM_RATE, color: opts.color ?? '#A8D5BA', amenities: [] },
+      data: { name, description: 'Sala temporária dos testes de browser', capacity: opts.capacity ?? 4, hourly_rate: opts.hourlyRate ?? ROOM_RATE, color: opts.color ?? '#A8D5BA', amenities: opts.amenities ?? [] },
     }),
     `create room ${name}`,
   )
