@@ -586,6 +586,11 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/support/visit-requests",
+    "operation_id": "create_visit_request_api_v1_support_visit_requests_post"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/webhooks/stripe",
     "operation_id": "stripe_webhook_api_v1_webhooks_stripe_post"
   },
