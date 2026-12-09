@@ -1,0 +1,17 @@
+Booking confirmed
+
+You're all set. Here are your booking details:
+
+Space: FlowSpace
+Room: Sala Calma
+Date: Tuesday, 17 November 2026
+Time: 10:00 to 12:00
+
+Address: Rua 12 de Julho de 1997 5, Loja 1, 2745-841 Queluz
+Get directions: https://www.google.com/maps/dir/?api=1&destination=38.755723,-9.279799
+
+You can cancel this booking (up to 24 hours before the start) at:
+https://app.flowspace.pt/dashboard
+
+See you soon,
+The FlowSpace team

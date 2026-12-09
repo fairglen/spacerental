@@ -1,0 +1,17 @@
+Reserva confirmada
+
+Está tudo pronto. Estes são os dados da sua reserva:
+
+Espaço: FlowSpace
+Sala: Sala Calma
+Data: terça-feira, 17 de novembro de 2026
+Horário: 10:00 às 12:00
+
+Morada: Rua 12 de Julho de 1997 5, Loja 1, 2745-841 Queluz
+Como chegar: https://www.google.com/maps/dir/?api=1&destination=38.755723,-9.279799
+
+Pode cancelar esta reserva (até 24 horas antes do início) em:
+https://app.flowspace.pt/dashboard
+
+Até breve,
+A equipa FlowSpace

@@ -28,6 +28,21 @@ response carries `Cache-Control`, by class (`backend/app/cache_headers.py`):
 
 ---
 
+## Language of the booking emails (U09)
+
+The booking confirmation and cancellation emails exist in Portuguese and
+English. No customer language is stored: `POST /bookings`,
+`POST /bookings/:id/checkout` and `DELETE /bookings/:id` read
+`Accept-Language` (the app's client sends its UI locale, `pt` or `en`;
+ranges and q-weights are honoured, anything unsupported or absent is
+Portuguese). A `package` booking and a cancellation are answered in that
+language at once; for a paid booking the language is stored in the Checkout
+Session's metadata (`locale`) and the webhook that confirms it sends the
+email in it. Emails caused by an operator (`/admin/bookings/**`) are
+Portuguese whatever the operator's browser says.
+
+---
+
 ## Request bounds
 
 Every request field is bounded, and input outside a bound is answered with

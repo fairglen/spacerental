@@ -435,6 +435,26 @@ curl -s http://localhost:8000/__test__/emails | jq    # as últimas 20, com as l
 (A segunda rota existe apenas com `TEST_HOOKS_ENABLED=true` — ligado no
 Compose de desenvolvimento — fora de `APP_ENV=production`.)
 
+Para ver os modelos sem enviar nada (U09), com dados de exemplo — um `.html`
+e um `.txt` por mensagem, a confirmação, a alteração e o cancelamento de
+reserva em português e em inglês:
+
+```bash
+docker compose exec backend python -m app.email_preview /tmp/emails
+docker compose cp backend:/tmp/emails ./emails   # depois abra ./emails/booking-confirmed.pt.html no browser
+```
+
+Todos os emails HTML usam a mesma moldura (`_branded()` em
+`backend/app/email.py`): uma tabela de 600 px com estilos em linha, o
+logótipo pequeno na assinatura e uma paleta escura para os clientes que a
+pedem. **Língua:** a confirmação e o cancelamento de reserva existem em
+português e em inglês. O servidor não guarda a língua do cliente: a app envia
+a língua da interface em `Accept-Language` em cada pedido, o pedido do
+próprio cliente decide a língua do email que provoca, a sessão de Checkout
+leva-a nos metadados até ao webhook que confirma a reserva paga, e uma ação
+do operador (confirmar, mover, cancelar) envia em português. Os restantes
+emails são só em português.
+
 **Em produção o envio é feito pelo Amazon SES** (`EMAIL_MODE=ses`, E20), com
 as credenciais do próprio servidor (a instance role) e sem nenhuma chave no
 `.env`: o Terraform verifica o domínio (`infra/prod/email.tf`), o operador
@@ -929,8 +949,9 @@ each file). The app serves a byte-for-byte copy from `frontend/public/brand/`
 static site's folder and copy it over. Both sites render the horizontal
 lockup through `<svg><use href="…/logo-horizontal.svg#lockup">` so the
 file's `currentColor` follows the CSS `color` of its link (green in the
-header, white in the footer) with one asset; HTML emails open with
-`<FRONTEND_URL>/brand/logo-email.png`. `metadataBase` comes from
+header, white in the footer) with one asset; HTML emails close with
+`<FRONTEND_URL>/brand/logo-email.png`, 120 px wide, in the signature (U09).
+`metadataBase` comes from
 `NEXTAUTH_URL`, so Open Graph image URLs are absolute on a deployed app
 (Next 14 always uses `localhost` in `next dev`).
 
