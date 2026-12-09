@@ -14,7 +14,9 @@ import { useToast } from '@/components/ui/toast'
 import { formatCurrency } from '@/lib/utils'
 
 function listed(rates: number[]): string {
-  const amounts = rates.map(formatCurrency)
+  // An arrow, not the bare function: `map` would hand the index to any
+  // second parameter `formatCurrency` has or gains (U06 adds a locale).
+  const amounts = rates.map((rate) => formatCurrency(rate))
   if (amounts.length <= 1) return amounts.join('')
   return `${amounts.slice(0, -1).join(', ')} e ${amounts[amounts.length - 1]}`
 }
