@@ -100,15 +100,17 @@ class TestLocaleHelpers:
     """Unit — the pieces around `negotiate_language` (whose own cases are in
     tests/test_checkout_stub.py, where it was written for the stub page)."""
 
-    def test_request_locale_reads_accept_language(self):
-        def request(headers: list[tuple[bytes, bytes]]) -> Request:
-            return Request({"type": "http", "headers": headers})
+    async def test_request_locale_reads_accept_language(self):
+        def request(*headers: tuple[bytes, bytes]) -> Request:
+            return Request({"type": "http", "headers": list(headers)})
 
-        assert request_locale(request([(b"accept-language", b"en")])) == "en"
-        assert request_locale(request([(b"accept-language", b"en-GB,en;q=0.9,pt;q=0.8")])) == "en"
-        assert request_locale(request([(b"accept-language", b"pt")])) == "pt"
-        assert request_locale(request([(b"accept-language", b"fr")])) == DEFAULT_LOCALE
-        assert request_locale(request([])) == DEFAULT_LOCALE
+        assert await request_locale(request((b"accept-language", b"en"))) == "en"
+        assert (
+            await request_locale(request((b"accept-language", b"en-GB,en;q=0.9,pt;q=0.8"))) == "en"
+        )
+        assert await request_locale(request((b"accept-language", b"pt"))) == "pt"
+        assert await request_locale(request((b"accept-language", b"fr"))) == DEFAULT_LOCALE
+        assert await request_locale(request()) == DEFAULT_LOCALE
 
     @pytest.mark.parametrize(
         ("value", "expected"),

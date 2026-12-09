@@ -56,6 +56,7 @@ def normalize_locale(value: str | None) -> str:
     return value if value in SUPPORTED_LOCALES else DEFAULT_LOCALE
 
 
-def request_locale(request: Request) -> str:
-    """FastAPI dependency: the language the customer's UI is in."""
+async def request_locale(request: Request) -> str:
+    """FastAPI dependency: the language the customer's UI is in. `async` so
+    FastAPI calls it inline instead of through its thread pool."""
     return negotiate_language(request.headers.get("accept-language"))
