@@ -688,6 +688,21 @@ describe('supportApi (C17)', () => {
 })
 
 // C19: the operator inbox, paginated like the admin bookings list.
+describe('supportApi.createVisit (U08)', () => {
+  it('posts the visit request to the help form\'s endpoint family and unwraps the receipt', async () => {
+    const receipt = { id: 'r-1', reference: '3F9A12BC', status: 'new', created_at: '2026-12-08T10:00:00Z' }
+    const mockApi = { post: vi.fn().mockResolvedValue({ data: { request: receipt } }) } as any
+    const body = {
+      name: 'Ana Silva', email: 'ana@example.com', phone: '+351 912 345 678', profession: 'Psicóloga',
+      preferred_days: ['monday' as const], preferred_times: ['morning' as const], message: '', consent: true as const,
+      locale: 'pt' as const, context: {}, website: '',
+    }
+    // The bare receipt, not `{ request }`: the page reads `.reference` off it.
+    expect(await supportApi.createVisit(body, mockApi)).toEqual(receipt)
+    expect(mockApi.post).toHaveBeenCalledWith('/support/visit-requests', body)
+  })
+})
+
 describe('adminApi support inbox (C19)', () => {
   it('getSupportRequests merges the org param, passes filters and returns the page', async () => {
     const mockApi = {

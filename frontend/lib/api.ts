@@ -5,7 +5,7 @@ import type {
   Space, Room, Booking, Package, UserPackagePurchase, Photo,
   AvailabilitySlot, AvailabilityRule, AdminStats, Membership, User,
   BookingCheckout, PackagePurchaseCheckout, RecurrenceWithBookings, PaginatedBookings,
-  SupportRequestBody, SupportRequestReceipt, SupportRequestRow, PaginatedSupportRequests,
+  SupportRequestBody, SupportRequestReceipt, SupportRequestRow, PaginatedSupportRequests, VisitRequestBody,
   OrgUser, OrgUserDetail, PaginatedOrgUsers, AdminPurchase, ComplimentaryHoursBody,
   RoomBlock, AdminBookingPatch, PackageBalance, MyPackages, SupportStatus,
   AdminAction, PaginatedActions, AuditFilters, AdminSpaceDetail, AdminRoomDetail,
@@ -322,6 +322,9 @@ export const supportApi = {
   // which is what attaches the customer's identity and their booking).
   create: (body: SupportRequestBody, api: Api = apiClient) =>
     api.post<{ request: SupportRequestReceipt }>('/support/requests', body).then(r => r.data.request),
+  // U08: "Agendar visita" — the same receipt, never the answers.
+  createVisit: (body: VisitRequestBody, api: Api = apiClient) =>
+    api.post<{ request: SupportRequestReceipt }>('/support/visit-requests', body).then(r => r.data.request),
 }
 
 // ─── Admin ───────────────────────────────────────────────────────────────
