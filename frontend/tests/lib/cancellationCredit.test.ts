@@ -16,7 +16,7 @@ describe('creditHoursFor', () => {
     expect(creditHoursFor(paid)).toBe(2)
   })
 
-  it('falls back to the room\'s price for a booking that carries none (older than U05)', () => {
+  it('uses the room\'s price for a booking that carries none: a list row at the current price, or one older than U05', () => {
     expect(creditHoursFor({ ...paid, hourly_rate: null, total_amount: 30 })).toBe(2)
     const { hourly_rate: _omitted, ...older } = paid
     expect(creditHoursFor({ ...older, total_amount: 30 })).toBe(2)

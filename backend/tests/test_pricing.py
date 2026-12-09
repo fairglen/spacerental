@@ -383,10 +383,33 @@ class TestEveryPayloadShowsThePriceCharged:
 
         mine = await client.get(f"{API}/bookings/me", headers=auth_headers)
         assert [b["room"]["hourly_rate"] for b in mine.json()["bookings"]] == ["15.00"]
+        # The row's own price is the room's: it is not sent twice (P2.2).
+        assert "hourly_rate" not in mine.json()["bookings"][0]
         room = await client.get(
             f"{API}/admin/rooms/{test_room.id}", params=_org(test_org), headers=admin_headers
         )
         assert room.json()["room"]["hourly_rate"] == "15.00"
+
+    async def test_a_list_row_names_its_own_price_only_once_the_price_has_moved_on(
+        self, client, auth_headers, admin_headers, test_member, test_org, test_room, db_session
+    ):
+        """What the cancel dialog needs to state the credit: the booking's
+        price when it is no longer the room's, nothing extra otherwise."""
+        await _set_price(db_session, test_org, "11.00")
+        await _book(client, auth_headers, test_room, _monday(hour=10))
+        await _set_price(db_session, test_org, "15.00")
+        await _book(client, auth_headers, test_room, _monday(hour=14))
+
+        mine = await client.get(f"{API}/bookings/me", headers=auth_headers)
+        rows = sorted(mine.json()["bookings"], key=lambda b: b["start_time"])
+        assert [b["room"]["hourly_rate"] for b in rows] == ["15.00", "15.00"]
+        assert rows[0]["hourly_rate"] == "11.00"
+        assert "hourly_rate" not in rows[1]
+        listed = await client.get(
+            f"{API}/admin/bookings", params=_org(test_org), headers=admin_headers
+        )
+        by_start = sorted(listed.json()["bookings"], key=lambda b: b["start_time"])
+        assert [b.get("hourly_rate") for b in by_start] == ["11.00", None]
 
 
 class TestEveryChargeReadsTheOnePrice:

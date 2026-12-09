@@ -234,7 +234,10 @@ Response: `{ bookings: Booking[] }` — **list rows** (P2.2): `room` is a
 summary `{ id, space_id, name, hourly_rate }`, the null optionals `notes`,
 `hold_expires_at`, `recurrence_rule_id`, `user` (and `admin_note` on the
 operator lists) are omitted rather than sent as `null`, `updated_at` is not
-sent, and `access_code` is always present (`null` = no code). A single booking
+sent, and `access_code` is always present (`null` = no code). A row carries
+its own `hourly_rate` (U05) only when it is not the room summary's — a booking
+made before a price change; read it as `booking.hourly_rate ??
+booking.room.hourly_rate`. A single booking
 (`POST /bookings`, `/checkout`, the admin detail) carries the whole `Room`
 and every field. Lapsed unpaid holds are reconciled by a sweeper every
 `HOLD_SWEEP_INTERVAL_SECONDS` (default 60); this read still flips the
@@ -1010,8 +1013,8 @@ type Booking = {
   total_amount: number
   // The price of one hour when the booking was made (U05); a cancellation
   // credit is computed with it. null only on a row written by a release
-  // older than U05.
-  hourly_rate: number | null
+  // older than U05. Absent from a list row when it equals `room.hourly_rate`.
+  hourly_rate?: number | null
   // Hours paid with the linked pack: 0 for `hourly`, the whole duration for
   // `package`, strictly in between for `mixed`. Fixed at creation.
   package_hours_used: number

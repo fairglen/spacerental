@@ -72,8 +72,10 @@ export type Booking = {
   duration_hours: number
   total_amount: number
   // U05: the price of one hour when the booking was made. A cancellation
-  // credit is computed with it, whatever an hour costs today. null/absent on
-  // a row written before the column existed.
+  // credit is computed with it, whatever an hour costs today. Absent from a
+  // list row when it is the room's current price (the API does not send the
+  // number twice), null on a row written before the column existed: either
+  // way `room.hourly_rate` is then the price to use.
   hourly_rate?: number | null
   // C03: `expired` = an unpaid hold whose deadline passed (holds no slot,
   // can be retried); `paid_unfulfilled` = money arrived late for a slot that

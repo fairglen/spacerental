@@ -34,7 +34,9 @@ export function cancellationCreditValidityDays(): number {
  *
  * U05: the rate is the booking's own — the price it was made at — so a
  * 2-hour booking paid at 11 € reads "2 horas" after the price changes too.
- * Only a booking without one (older than the column) uses the room's.
+ * A list row carries it only when it differs from the room's current price,
+ * so a booking without one uses the room's: the same number, or (a row
+ * older than the column) what the backend itself falls back to.
  */
 export function creditHoursFor(booking: Booking): number | null {
   if (booking.payment_method === 'package') return null
