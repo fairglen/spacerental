@@ -26,7 +26,6 @@ domain anyway — nothing should ever link here in live mode.
 
 import html
 import json
-import re
 from decimal import Decimal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
@@ -37,6 +36,7 @@ from app import clock
 from app.config import BRAND_NAME
 from app.database import get_db
 from app.email import EmailGateway, get_email_gateway
+from app.i18n import negotiate_language
 from app.locks import LockGateway, get_lock_gateway
 from app.payments import CheckoutKind, PaymentGateway, StubPaymentGateway, get_payment_gateway
 from app.routers.webhooks import (
@@ -77,38 +77,10 @@ _COPY: dict[str, dict[str, str]] = {
         "kind:package_purchase": "Hour pack purchase",
     },
 }
-_DEFAULT_LANGUAGE = "pt"
-# RFC 9110 §12.4.2 qvalue: 0 to 1 with at most three decimals. Anything else
-# ("abc", "1.5", "nan") is not a weight and drops its range rather than
-# guessing one.
-_QVALUE = re.compile(r"^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$")
-
-
-def negotiate_language(accept_language: str | None) -> str:
-    """Pick the page language from an `Accept-Language` header.
-
-    Ranges are ranked by q-weight, highest first and header order among
-    equals, and the first whose primary subtag has copy wins: so
-    `en-GB,en;q=0.9,pt;q=0.8` is English and `pt-PT,pt;q=0.9,en;q=0.5` is
-    Portuguese. A range with `q=0`, a malformed q-value or a language without
-    copy is skipped. No header, or nothing usable in it, is Portuguese — the
-    page's only language before B65 and the product's home market.
-    """
-    ranked: list[tuple[float, int, str]] = []
-    for position, element in enumerate((accept_language or "").split(",")):
-        tag, *params = (part.strip() for part in element.split(";"))
-        weight = 1.0
-        for param in params:
-            name, _, value = (piece.strip() for piece in param.partition("="))
-            if name.lower() == "q":
-                weight = float(value) if _QVALUE.match(value) else 0.0
-                break
-        if tag and weight > 0:
-            ranked.append((-weight, position, tag.split("-", 1)[0].lower()))
-    for _, _, primary in sorted(ranked):
-        if primary in _COPY:
-            return primary
-    return _DEFAULT_LANGUAGE
+# Which of the two the page is served in is negotiated from `Accept-Language`
+# by `app.i18n.negotiate_language` (shared with the customer emails since
+# U09); tests/test_email_language.py pins that this table has copy for every
+# language it can answer.
 
 
 def _require_stub_gateway(
@@ -236,6 +208,10 @@ def _checkout_completed_payload(session_id: str, session: dict) -> bytes:
                         "kind": session["kind"],
                         "reference_id": session["reference_id"],
                         "org_id": session["org_id"],
+                        # What the session was created with (U09), not this
+                        # request's Accept-Language: as with real Stripe, the
+                        # completion carries the session's own metadata.
+                        **({"locale": session["locale"]} if session.get("locale") else {}),
                     },
                 }
             },
