@@ -2,12 +2,14 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ArrowRight } from 'lucide-react'
-import { useT } from '@/lib/i18n'
+import { useLocale, useT } from '@/lib/i18n'
+import { visitPath } from '@/lib/visit'
 import { SpaceModeText } from '@/components/spaces/SpaceModeText'
 import { BrandMark } from '@/components/brand/BrandMark'
 
 export function Hero() {
   const t = useT()
+  const [locale] = useLocale()
   return (
     <section className="relative overflow-hidden bg-linear-to-br from-white via-accent to-primary-light/30 py-20 md:py-32">
       {/* B51/B60: under 1024px the mark is a watermark centred on the hero,
@@ -46,15 +48,22 @@ export function Hero() {
             <p className="text-lg text-muted-foreground mb-8 max-w-xl">
               {t('hero.support')}
             </p>
-            <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-4">
               <Link href="/spaces">
                 <Button size="lg" className="gap-2">
                   <SpaceModeText single="hero.cta_primary_rooms" multi="hero.cta_primary" skeletonClassName="h-4 w-20 bg-white/40" />{' '}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/#como-funciona">
+              {/* U08: seeing the space first is the secondary action; "Saber
+                  Mais" stays, as the quiet third. */}
+              <Link href={visitPath(locale)}>
                 <Button size="lg" variant="outline">
+                  {t('hero.cta_visit')}
+                </Button>
+              </Link>
+              <Link href="/#como-funciona">
+                <Button size="lg" variant="ghost">
                   {t('hero.cta_secondary')}
                 </Button>
               </Link>

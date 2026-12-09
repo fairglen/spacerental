@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { MapPin, Mail } from 'lucide-react'
 import { BrandLogo } from '@/components/layout/BrandLogo'
-import { useT } from '@/lib/i18n'
+import { useLocale, useT } from '@/lib/i18n'
+import { visitPath } from '@/lib/visit'
 import { useHelp } from '@/components/help/HelpProvider'
 import { CONTACT_EMAIL, contactMailto } from '@/lib/contact'
 import { useSingleSpace } from '@/lib/hooks/useSingleSpace'
@@ -12,6 +13,7 @@ import { browseHref } from '@/lib/navigation'
 
 export function Footer() {
   const t = useT()
+  const [locale] = useLocale()
   const { status } = useSession()
   const { openHelp } = useHelp()
   // The footer names a city only when there is exactly one space to name;
@@ -47,6 +49,11 @@ export function Footer() {
               <li>
                 <Link href="/#precos" className="hover:text-white transition-colors">
                   {t('footer.pricing')}
+                </Link>
+              </li>
+              <li>
+                <Link href={visitPath(locale)} className="hover:text-white transition-colors">
+                  {t('footer.visit')}
                 </Link>
               </li>
               <li>

@@ -9,6 +9,7 @@ import { adminApi } from '@/lib/api'
 import { useApi } from '@/lib/hooks/useApi'
 import { useOrg } from '@/contexts/OrgContext'
 import { SUPPORT_CATEGORY_LABELS } from '@/components/help/HelpDialog'
+import { VISIT_LABEL, isVisitRequest } from '@/lib/admin/supportLabels'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -19,6 +20,8 @@ import type { SupportRequestRow, SupportStatus } from '@/types'
 
 const PAGE_SIZE = 20
 const STATUS_LABELS = { new: 'Nova', in_progress: 'Em curso', closed: 'Fechada' } as const
+// U08: a visit request is filed under `other`; the inbox calls it a visit.
+const subjectOf = (r: SupportRequestRow) => (isVisitRequest(r) ? VISIT_LABEL : SUPPORT_CATEGORY_LABELS[r.category])
 
 /**
  * The minimal inbox for help requests (C19): the first slice of D06. Read,
@@ -101,7 +104,7 @@ function OrgInbox({ currentOrgId }: { currentOrgId: string | null }) {
                         {format(parseISO(r.created_at), 'd MMM, HH:mm', { locale: pt })}
                         <span className="block text-xs text-muted-foreground">#{r.reference}</span>
                       </td>
-                      <td className="px-4 py-3 text-foreground">{SUPPORT_CATEGORY_LABELS[r.category]}</td>
+                      <td className="px-4 py-3 text-foreground">{subjectOf(r)}</td>
                       <td className="px-4 py-3 text-muted-foreground">
                         <a href={`mailto:${r.contact_email}`} className="hover:underline">{r.contact_email}</a>
                       </td>
@@ -167,7 +170,7 @@ function OrgInbox({ currentOrgId }: { currentOrgId: string | null }) {
           {openRow && (
             <>
               <DialogHeader>
-                <DialogTitle>Pedido #{openRow.reference} — {SUPPORT_CATEGORY_LABELS[openRow.category]}</DialogTitle>
+                <DialogTitle>Pedido #{openRow.reference} — {subjectOf(openRow)}</DialogTitle>
                 <DialogDescription>
                   {openRow.contact_email} · {format(parseISO(openRow.created_at), "d 'de' MMMM 'de' yyyy, HH:mm", { locale: pt })}
                 </DialogDescription>
@@ -191,7 +194,7 @@ function OrgInbox({ currentOrgId }: { currentOrgId: string | null }) {
                 ))}
               </dl>
               <Button asChild variant="outline" className="self-start">
-                <a href={`mailto:${openRow.contact_email}?subject=${encodeURIComponent(`Re: [Ajuda] ${SUPPORT_CATEGORY_LABELS[openRow.category]} — #${openRow.reference}`)}`}>
+                <a href={`mailto:${openRow.contact_email}?subject=${encodeURIComponent(`Re: [${isVisitRequest(openRow) ? VISIT_LABEL : 'Ajuda'}] ${subjectOf(openRow)} — #${openRow.reference}`)}`}>
                   Responder por email
                 </a>
               </Button>

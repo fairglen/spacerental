@@ -82,6 +82,40 @@ Throttled tightly (`RATE_LIMIT_SUPPORT_*`, default 5/hour per client) → `429`.
 Response `201`: `{ request: { id, reference, status, created_at } }` — never the
 message: a public endpoint does not reflect what it was sent.
 
+### POST /support/visit-requests
+"Agendar visita / Book a visit" (U08): someone asks to see the space before
+booking. The help form's plumbing — public, a Bearer token optional and a
+present-but-invalid one a `401`, the same `RATE_LIMIT_SUPPORT_*` budget
+**shared** with `POST /support/requests`, the same honeypot.
+Body: `{ name (2–120, one line), email, phone (digits with + ( ) . / - and
+spaces; 6–15 digits), profession (2–120, one line), preferred_days?:
+("monday" … "sunday")[], preferred_times?: ("morning" | "afternoon" |
+"evening")[], message? (≤ 2000), consent: true, locale?: "pt" | "en"
+(default "pt"), context?, website? }`
+- `consent` must be `true`; anything else is a `422`.
+- `preferred_times` are the parts of the day inside 08:00–22:00: morning
+  08:00–12:00, afternoon 12:00–18:00, evening 18:00–22:00. No day or time
+  chosen means "no preference".
+- `email` is IGNORED for a signed-in customer, whose account address is used.
+- `context` and `website` are the help form's (whitelist; honeypot).
+Stores a `support_requests` row — no table of its own: category `other`,
+status `new`, `org_id` resolved as for the help form, `message` = a readable
+Portuguese summary of every answer ("Pedido de visita …"), and `context` =
+the browser context plus `kind: "visit"` and the structured answers under
+`visit` (`name`, `phone`, `profession`, `preferred_days`, `preferred_times`,
+`message`, `locale`, `consent_at`). The admin inbox (`GET
+/admin/support/requests`) therefore lists it like any other request.
+Sends two emails: the inbox copy to `SUPPORT_INBOX_EMAIL` with `Reply-To` =
+the visitor, subject `[Visita] <nome> — #<reference>`, every answer and a
+link to `/admin/support/<id>`; and the visitor's confirmation, written in
+`locale`, with `Reply-To` = the inbox, subject `[FlowSpace] Recebemos o seu
+pedido de visita #<reference>` / `[FlowSpace] We received your visit request
+#<reference>`: what happens next, the days and times asked for, the message
+quoted (escaped) and the note that the first reservation requires a contract.
+A mail failure does not lose the request; the honeypot sends nothing.
+Response `201`: `{ request: { id, reference, status, created_at } }` — the
+help form's receipt; never the answers.
+
 ### GET /spaces
 List all active spaces (public). Each space carries its location: `address`,
 `postal_code`, `city`, `latitude`, `longitude` (any of them may be `null`).
