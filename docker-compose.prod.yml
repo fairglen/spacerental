@@ -41,6 +41,11 @@ services:
       CADDY_DOMAIN: "${CADDY_DOMAIN:?CADDY_DOMAIN is required — the site's domain, or localhost for a local run}"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # U02: the page Caddy answers with (503) while the app is unreachable.
+      # The directory, not the file: deploy.sh replaces the file by rename,
+      # which a single-file bind mount keeps not seeing until the container
+      # is recreated.
+      - ./deploy/maintenance:/srv/maintenance:ro
       # Certificates and ACME account: lost = rate-limited re-issuance.
       - caddy_data:/data
       - caddy_config:/config
