@@ -8,6 +8,7 @@ import { useHelp } from '@/components/help/HelpProvider'
 import { CONTACT_EMAIL, contactMailto } from '@/lib/contact'
 import { useSingleSpace } from '@/lib/hooks/useSingleSpace'
 import { SpaceModeText } from '@/components/spaces/SpaceModeText'
+import { browseHref } from '@/lib/navigation'
 
 export function Footer() {
   const t = useT()
@@ -34,7 +35,7 @@ export function Footer() {
             <h3 className="font-semibold mb-4 text-primary-light">{t('footer.links_heading')}</h3>
             <ul className="space-y-2 text-sm text-gray-400">
               <li>
-                <Link href="/spaces" className="hover:text-white transition-colors">
+                <Link href={browseHref(mode)} className="hover:text-white transition-colors">
                   <SpaceModeText single="footer.rooms" multi="footer.spaces" skeletonClassName="bg-gray-700" />
                 </Link>
               </li>

@@ -18,19 +18,21 @@ const loading = modeState({ mode: 'loading' })
 
 // Keys, not strings: what is asserted is that the label follows the mode and
 // the link still goes to /spaces, not what marketing called it this week.
+// The last column is where the "rooms" wording leads: the menu and the footer
+// name the rooms heading (U07), the hero's button opens the page.
 const surfaces = [
-  ['navbar', () => <Navbar />, 'navbar.rooms_link', 'navbar.spaces_link'],
-  ['footer', () => <Footer />, 'footer.rooms', 'footer.spaces'],
-  ['hero call to action', () => <Hero />, 'hero.cta_primary_rooms', 'hero.cta_primary'],
+  ['navbar', () => <Navbar />, 'navbar.rooms_link', 'navbar.spaces_link', '/spaces#salas'],
+  ['footer', () => <Footer />, 'footer.rooms', 'footer.spaces', '/spaces#salas'],
+  ['hero call to action', () => <Hero />, 'hero.cta_primary_rooms', 'hero.cta_primary', '/spaces'],
 ] as const
 
 beforeEach(() => vi.clearAllMocks())
 
-describe.each(surfaces)('%s browse link', (_name, Surface, roomsKey, spacesKey) => {
+describe.each(surfaces)('%s browse link', (_name, Surface, roomsKey, spacesKey, roomsHref) => {
   it('talks about rooms while there is one space', () => {
     vi.mocked(useSingleSpace).mockReturnValue(single)
     render(<Surface />)
-    expect(screen.getAllByRole('link', { name: t(roomsKey) })[0]).toHaveAttribute('href', '/spaces')
+    expect(screen.getAllByRole('link', { name: t(roomsKey) })[0]).toHaveAttribute('href', roomsHref)
     expect(screen.queryByRole('link', { name: t(spacesKey) })).toBeNull()
   })
 

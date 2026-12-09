@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { safeInternalPath } from '@/lib/navigation'
+import { browseHref, safeInternalPath } from '@/lib/navigation'
 
 // B28: callbackUrl comes from the query string, so only a same-origin
 // relative path may ever be followed (no open redirect).
@@ -30,5 +30,14 @@ describe('safeInternalPath with absolute URLs', () => {
     expect(safeInternalPath('https://localhost:3000/admin')).toBeNull()
     expect(safeInternalPath('http://localhost:4000/admin')).toBeNull()
     expect(safeInternalPath('http://evil.example/')).toBeNull()
+  })
+})
+
+// U07: "Salas" lands on the rooms heading of the rooms page; "Espaços" (and
+// the label still loading) on the page itself, where no such heading exists.
+describe('browseHref', () => {
+  it('names the rooms heading only while there is one space', () => {
+    expect(browseHref('single')).toBe('/spaces#salas')
+    for (const mode of ['multi', 'loading', 'empty', 'error'] as const) expect(browseHref(mode)).toBe('/spaces')
   })
 })
