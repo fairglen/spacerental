@@ -81,8 +81,10 @@ test.describe('Pricing follows the operator (C06)', () => {
       await page.goto('/#precos')
       const card = page.locator('div.rounded-xl').filter({ hasText: name })
       await expect(card).toContainText('300,00', { timeout: 15000 })
-      // 30h × 11 € = 330 € → the saving is computed from real numbers.
-      await expect(card).toContainText('30,00')
+      // U06: 300 € ÷ 30 h = 10 € an hour, next to the 11 € pay-as-you-go
+      // hour — both computed from real numbers ("desde" should another
+      // spec's room cost more than the seeded ones while this runs).
+      await expect(card).toContainText(/10,00\s€\/hora · avulso: (desde )?11,00\s€\/hora/)
 
       await card.getByRole('button', { name: /Comprar Pack/i }).click()
       await page.waitForURL(/\/checkout\/stub\/cs_stub_/, { timeout: 20000 })

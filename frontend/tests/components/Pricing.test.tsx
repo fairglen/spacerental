@@ -5,7 +5,8 @@ import { useSession } from 'next-auth/react'
 import { Pricing } from '@/components/landing/Pricing'
 import { spacesApi, packagesApi } from '@/lib/api'
 import type { Package, Room, Space } from '@/types'
-import { beforeEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
+import { resetLocaleForTests, setLocale } from '@/lib/i18n'
 
 vi.mock('next-auth/react', () => ({
   useSession: vi.fn(),
@@ -89,7 +90,7 @@ describe('Pricing renders what the API says (C06)', () => {
     vi.mocked(spacesApi.list).mockResolvedValue([space])
   })
 
-  it('shows each package with its own price, hours and validity, and savings from real numbers', async () => {
+  it('shows each package with its own price, hours and validity', async () => {
     vi.mocked(packagesApi.list).mockResolvedValue([
       { ...pack10, name: 'Pack Manhãs', hours: 8, price: 70, validity_days: 90 },
       { ...pack20, name: 'Pack Mensal', hours: 30, price: 330, validity_days: 30 },
@@ -99,12 +100,8 @@ describe('Pricing renders what the API says (C06)', () => {
     expect(morning).toHaveTextContent('70,00')
     expect(morning).toHaveTextContent('8 horas')
     expect(morning).toHaveTextContent('90 dias')
-    // 8h × 11 € = 88 € → saves 18 €, on the savings line
-    expect(morning).toHaveTextContent(/Poupe .*18,00/)
     const monthly = (await screen.findByRole('heading', { name: 'Pack Mensal' })).closest('.rounded-xl') as HTMLElement
     expect(monthly).toHaveTextContent('330,00')
-    // 30h × 11 € = 330 € → no saving, so no savings line at all
-    expect(monthly).not.toHaveTextContent(/Poup/)
     // No stale hard-coded packs survive.
     expect(screen.queryByText(/Pack 10 Horas|Pack 20 Horas/)).toBeNull()
   })
@@ -134,6 +131,81 @@ describe('Pricing renders what the API says (C06)', () => {
     renderPricing()
     expect(screen.queryByText(/,00/)).toBeNull()
     expect(screen.getByRole('status')).toHaveTextContent(/a carregar/i)
+  })
+})
+
+describe('Pricing shows what a pack hour costs (U06)', () => {
+  const card = async (name: string) => (await screen.findByRole('heading', { name })).closest('.rounded-xl') as HTMLElement
+  // The line the price per hour is on: the one list item that ends in "/hora" or "/hour".
+  const perHourLine = (el: HTMLElement) => within(el).getAllByRole('listitem').filter((li) => /\/(hora|hour)$/.test(li.textContent ?? ''))
+
+  beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue({ data: null, status: 'unauthenticated' } as any)
+    vi.mocked(spacesApi.list).mockResolvedValue([space])
+    vi.mocked(spacesApi.get).mockResolvedValue({ space, rooms: [room('a', 15), room('b', 15)] })
+  })
+  afterEach(() => resetLocaleForTests())
+
+  it('a cheaper pack: its price per hour (price ÷ hours) next to the pay-as-you-go hour', async () => {
+    vi.mocked(packagesApi.list).mockResolvedValue([{ ...pack10, price: 125 }])
+    renderPricing()
+    const [line] = perHourLine(await card('Pack 10h'))
+    await waitFor(() => expect(line).toHaveTextContent('12,50 €/hora · avulso: 15,00 €/hora'))
+    // The sentence it replaces is gone, in every card.
+    expect(screen.queryByText(/Poup|face ao preço/i)).toBeNull()
+  })
+
+  it('a pack that is not cheaper per hour shows only its own price per hour', async () => {
+    vi.mocked(packagesApi.list).mockResolvedValue([
+      { ...pack10, name: 'Igual', price: 150 },
+      { ...pack20, name: 'Mais caro', price: 340 },
+    ])
+    renderPricing()
+    const same = perHourLine(await card('Igual'))
+    await waitFor(() => expect(same[0]).toHaveTextContent(/^15,00 €\/hora$/))
+    expect(same).toHaveLength(1)
+    const dearer = perHourLine(await card('Mais caro'))
+    expect(dearer).toHaveLength(1)
+    expect(dearer[0]).toHaveTextContent(/^17,00 €\/hora$/)
+    expect(screen.queryByText(/avulso/i)).toBeNull()
+  })
+
+  it('compares to the cent: a pack hour that rounds to the pay-as-you-go price is not called cheaper', async () => {
+    // 449,99 € ÷ 30 h = 14,9997 € → shown as 15,00 €, the same as the hour.
+    vi.mocked(packagesApi.list).mockResolvedValue([{ ...pack10, name: 'Quase', hours: 30, price: 449.99 }])
+    renderPricing()
+    const [line] = perHourLine(await card('Quase'))
+    await waitFor(() => expect(line).toHaveTextContent(/^15,00 €\/hora$/))
+  })
+
+  it('with no known hourly price there is nothing to compare with', async () => {
+    vi.mocked(spacesApi.get).mockResolvedValue({ space, rooms: [] })
+    vi.mocked(packagesApi.list).mockResolvedValue([pack10])
+    renderPricing()
+    const [line] = perHourLine(await card('Pack 10h'))
+    expect(line).toHaveTextContent(/^10,00 €\/hora$/)
+    expect(screen.queryByText(/avulso/i)).toBeNull()
+  })
+
+  it('when the rooms differ the comparison quotes the lowest hour, as "desde"', async () => {
+    vi.mocked(spacesApi.get).mockResolvedValue({ space, rooms: [room('a', 12), room('b', 18)] })
+    vi.mocked(packagesApi.list).mockResolvedValue([pack10])
+    renderPricing()
+    const [line] = perHourLine(await card('Pack 10h'))
+    await waitFor(() => expect(line).toHaveTextContent('10,00 €/hora · avulso: desde 12,00 €/hora'))
+  })
+
+  it('in English the amounts and the wording follow the language', async () => {
+    setLocale('en')
+    vi.mocked(packagesApi.list).mockResolvedValue([{ ...pack10, price: 125 }, { ...pack20, price: 300 }])
+    renderPricing()
+    const [cheaper] = perHourLine(await card('Pack 10h'))
+    await waitFor(() => expect(cheaper).toHaveTextContent('€12.50/hour · pay-as-you-go: €15.00/hour'))
+    const [same] = perHourLine(await card('Pack 20h'))
+    expect(same).toHaveTextContent(/^€15\.00\/hour$/)
+    // The cards' own prices are written the same way as the line under them.
+    expect(await card('Pack 10h')).toHaveTextContent('€125.00')
+    expect(screen.queryByText(/Save .* versus/i)).toBeNull()
   })
 })
 
