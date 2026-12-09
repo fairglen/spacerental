@@ -11,6 +11,7 @@ from app.access import try_ensure_customer_access
 from app.booking_validity import expire_stale_holds, has_conflicting_booking, is_lost_slot_race
 from app.database import get_db
 from app.email import EmailGateway, get_email_gateway
+from app.i18n import normalize_locale
 from app.locks import LockGateway, get_lock_gateway
 from app.models.booking import Booking, BookingStatus
 from app.models.package import PurchaseStatus, UserPackagePurchase
@@ -109,6 +110,7 @@ async def _confirm_booking(
     booking_id: uuid.UUID,
     org_id: uuid.UUID,
     session_id: str,
+    locale: str,
     background_tasks: BackgroundTasks,
     email_gateway: EmailGateway,
     lock_gateway: LockGateway,
@@ -220,6 +222,8 @@ async def _confirm_booking(
             room_name=booking.room.name,
             start_time=booking.start_time,
             end_time=booking.end_time,
+            location=email.space_location(booking.room.space),
+            locale=locale,
         ),
     )
 
@@ -282,6 +286,9 @@ async def apply_checkout_completion(
             booking_id=reference_id,
             org_id=org_id,
             session_id=session.id,
+            # No customer request here: the language the session was started
+            # in comes back in its metadata (Portuguese when it has none).
+            locale=normalize_locale(session.locale),
             background_tasks=background_tasks,
             email_gateway=email_gateway,
             lock_gateway=lock_gateway,

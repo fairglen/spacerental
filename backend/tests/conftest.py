@@ -92,8 +92,10 @@ def checkout_completed_event(
     org_id,
     payment_status: str = "paid",
     event_type: str = "checkout.session.completed",
+    locale: str | None = None,
 ) -> bytes:
-    """Serialize a Stripe `checkout.session.completed` payload."""
+    """Serialize a Stripe `checkout.session.completed` payload. `locale` is
+    the metadata key a session created from the app carries since U09."""
     return json.dumps(
         {
             "id": "evt_test_1",
@@ -109,6 +111,7 @@ def checkout_completed_event(
                         "kind": kind.value,
                         "reference_id": str(reference_id),
                         "org_id": str(org_id),
+                        **({"locale": locale} if locale is not None else {}),
                     },
                 }
             },
