@@ -4998,7 +4998,7 @@ Shared rules for the batch:
 
 ### U01 — Expiry dates without the year
 
-**Priority: P1. State: IN PROGRESS.** Branch: `fix/expiry-date-year`.
+**Priority: P1. State: IN PROGRESS** — [PR #209](https://github.com/fairglen/spacerental/pull/209) open, checks green, awaiting the owner's review and merge. Branch: `fix/expiry-date-year`.
 The hour-bank banner on `/dashboard/packages` ("… expiram a 17 de nov.") and
 the other credit/pack expiry dates drop the year. Acceptance: every customer-
 and operator-facing pack or credit expiry date shows day, month and year in
@@ -5007,7 +5007,7 @@ unit/component tests on the formatter and the banner.
 
 ### U02 — Maintenance page while a deploy is in progress
 
-**Priority: P1. State: IN PROGRESS.** Branch: `feat/maintenance-page`.
+**Priority: P1. State: IN PROGRESS** — [PR #211](https://github.com/fairglen/spacerental/pull/211) open, checks green, awaiting the owner's review and merge. Branch: `feat/maintenance-page`.
 Visitors get Caddy's bare 502 while `deploy.sh` replaces the containers.
 Acceptance: a self-contained static page (inline CSS and logo, PT and EN on
 the same page, `geral@flowspace.pt`), served with **503 and `Retry-After`**
@@ -5018,7 +5018,7 @@ in the PR; alternatives described.
 
 ### U03 — Room card actions misaligned
 
-**Priority: P1. State: IN PROGRESS.** Branch: `fix/room-card-alignment`.
+**Priority: P1. State: IN PROGRESS** — [PR #210](https://github.com/fairglen/spacerental/pull/210) open, checks green, awaiting the owner's review and merge. Branch: `fix/room-card-alignment`.
 "Reservar Esta Sala" sits at a different height on each card when the cards
 have different numbers of tags. Acceptance: equal-height cards with the action
 pinned to the bottom regardless of tag count, title wrapping or description
@@ -5027,7 +5027,7 @@ button positions.
 
 ### U04 — Copy, terminology and room details
 
-**Priority: P1. State: IN PROGRESS.** Branch: `feat/copy-terminology-room-details`.
+**Priority: P1. State: IN PROGRESS** — [PR #215](https://github.com/fairglen/spacerental/pull/215) open, checks green, awaiting the owner's review and merge. Branch: `feat/copy-terminology-room-details`.
 (a) the new venue description, PT and EN, two paragraphs; (b) the rentable
 unit is always "Sala/Salas" / "Room/Rooms" — no "Gabinete", "consultório",
 "office"; (c) no claim of air conditioning or soundproofing anywhere (tags,
@@ -5041,7 +5041,7 @@ bootstrap defaults; the static site's generated files re-rendered.
 
 ### U05 — Admin: the pay-as-you-go ("avulso") hourly price
 
-**Priority: P1. State: IN PROGRESS.** Branch: `feat/admin-payg-hourly-price`.
+**Priority: P1. State: IN PROGRESS** — [PR #217](https://github.com/fairglen/spacerental/pull/217) open, checks green, awaiting the owner's review and merge. Branch: `feat/admin-payg-hourly-price`.
 The single-hour price is today each room's `hourly_rate`, edited room by
 room; there is no one price next to the packs. Acceptance: one
 organisation-level price, edited in the admin area next to the pack prices
@@ -5053,7 +5053,7 @@ the seed.
 
 ### U06 — Pack price per hour instead of "Poupe … face ao preço à hora"
 
-**Priority: P1. State: IN PROGRESS.** Branch: `feat/package-price-per-hour`.
+**Priority: P1. State: IN PROGRESS** — [PR #214](https://github.com/fairglen/spacerental/pull/214) open, checks green, awaiting the owner's review and merge. Branch: `feat/package-price-per-hour`.
 Acceptance: each pack shows its effective price per hour (price ÷ hours) next
 to the avulso price, formatted per locale ("12,50 €/hora · avulso: 15,00
 €/hora" / "€12.50/hour · pay-as-you-go: €15.00/hour"); a pack that is not
@@ -5062,7 +5062,7 @@ where it lives today (the rooms' rate); follows U05's value once that merges.
 
 ### U07 — "Salas / Rooms" in the menu lands on the map
 
-**Priority: P1. State: IN PROGRESS.** Branch: `fix/rooms-nav-anchor`.
+**Priority: P1. State: IN PROGRESS** — [PR #212](https://github.com/fairglen/spacerental/pull/212) open, checks green, awaiting the owner's review and merge. Branch: `fix/rooms-nav-anchor`.
 Acceptance: the link ends with the "Salas Disponíveis / Available Rooms"
 heading at the top of the viewport, just below the sticky header — clicked
 from another page, loaded directly with the hash, and on mobile — and
@@ -5070,7 +5070,7 @@ late-loading content (map iframe, photos) does not move it; a browser test.
 
 ### U08 — "Agendar visita / Book a visit" page
 
-**Priority: P1. State: IN PROGRESS.** Branch: `feat/book-a-visit`.
+**Priority: P1. State: IN PROGRESS** — [PR #216](https://github.com/fairglen/spacerental/pull/216) open, checks green, awaiting the owner's review and merge. Branch: `feat/book-a-visit`.
 Acceptance: a page with its own route, linked from the hero (secondary
 button), "Como Funciona" and the footer, not from the top menu; the Help
 form's endpoint family, storage, rate limit and honeypot reused, the Help form
@@ -5081,7 +5081,7 @@ in their language; a success state; no new third-party service.
 
 ### U09 — Booking confirmation email redesign
 
-**Priority: P1. State: IN PROGRESS.** Branch: `feat/booking-email-redesign`.
+**Priority: P1. State: IN PROGRESS** — [PR #213](https://github.com/fairglen/spacerental/pull/213) open, checks green, awaiting the owner's review and merge. Branch: `feat/booking-email-redesign`.
 Acceptance: heading and one line of confirmation first; Espaço, Sala, Data,
 Horário in a summary block; the address with a directions link; "Cancelar
 reserva" as a secondary action; the logo small (about 120 px) in the
