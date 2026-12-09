@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { Hero } from '@/components/landing/Hero'
-import { t } from '@/lib/i18n'
+import { resetLocaleForTests, setLocale, t } from '@/lib/i18n'
 import pt from '@/lib/i18n/pt.json'
 
 describe('Hero structure', () => {
-  it('renders one headline with its emphasis, the lede and support line, two CTAs and four benefits from the catalog (W03/L02)', () => {
+  it('renders one headline with its emphasis, the lede and support line, three CTAs and four benefits from the catalog (W03/L02, U08)', () => {
     render(<Hero />)
     const h1 = screen.getByRole('heading', { level: 1 })
     expect(h1).toHaveTextContent(`${t('hero.headline_start')} ${t('hero.headline_highlight')}`)
@@ -13,7 +13,7 @@ describe('Hero structure', () => {
     expect(h1.querySelector('span')).toHaveTextContent(t('hero.headline_highlight'))
     expect(screen.getByText(t('hero.description'))).toBeInTheDocument()
     expect(screen.getByText(t('hero.support'))).toBeInTheDocument()
-    expect(screen.getAllByRole('link')).toHaveLength(2)
+    expect(screen.getAllByRole('link')).toHaveLength(3)
     const benefits = ['hero.benefit_booking', 'hero.benefit_1', 'hero.benefit_2', 'hero.benefit_3'].map((key) =>
       screen.getByText(t(key)),
     )
@@ -46,6 +46,24 @@ describe('Hero navigation', () => {
     render(<Hero />)
     expect(screen.getByRole('link', { name: t('hero.cta_primary') })).toHaveAttribute('href', '/spaces')
     expect(screen.getByRole('link', { name: t('hero.cta_secondary') })).toHaveAttribute('href', '/#como-funciona')
+  })
+
+  it('offers a visit as the secondary action, next to the main one, on the route of the language in use (U08)', () => {
+    resetLocaleForTests()
+    const { unmount } = render(<Hero />)
+    const [primary, visit, more] = screen.getAllByRole('link')
+    expect(primary).toHaveAttribute('href', '/spaces')
+    expect(visit).toHaveTextContent(t('hero.cta_visit'))
+    expect(visit).toHaveAttribute('href', '/agendar-visita')
+    // The outline button is the secondary; "Saber Mais" is the quiet third.
+    expect(visit.querySelector('button')!.className).toContain('border-primary')
+    expect(more.querySelector('button')!.className).not.toContain('border-primary')
+    unmount()
+
+    setLocale('en')
+    render(<Hero />)
+    expect(screen.getByRole('link', { name: 'Book a visit' })).toHaveAttribute('href', '/book-a-visit')
+    resetLocaleForTests()
   })
 })
 

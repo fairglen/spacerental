@@ -1,9 +1,13 @@
 'use client'
-import { useT } from '@/lib/i18n'
+import Link from 'next/link'
+import { useLocale, useT } from '@/lib/i18n'
+import { visitPath } from '@/lib/visit'
+import { Button } from '@/components/ui/button'
 import { SpaceModeText } from '@/components/spaces/SpaceModeText'
 
 export function HowItWorks() {
   const t = useT()
+  const [locale] = useLocale()
   const steps = [
     { n: '01', title: t('howItWorks.step_1_title'), desc: t('howItWorks.step_1_desc') },
     {
@@ -36,6 +40,13 @@ export function HowItWorks() {
               <p className="text-sm text-muted-foreground">{step.desc}</p>
             </div>
           ))}
+        </div>
+        {/* U08: the other way in — see the space before the first booking. */}
+        <div className="mt-12 flex flex-col items-center justify-center gap-3 text-center sm:flex-row sm:gap-4" data-testid="how-it-works-visit">
+          <p className="text-muted-foreground">{t('howItWorks.visit_prompt')}</p>
+          <Button asChild variant="outline">
+            <Link href={visitPath(locale)}>{t('howItWorks.visit_cta')}</Link>
+          </Button>
         </div>
       </div>
     </section>
