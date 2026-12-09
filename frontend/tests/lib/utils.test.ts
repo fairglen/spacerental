@@ -23,6 +23,13 @@ describe('formatCurrency', () => {
   it('handles decimals', () => {
     expect(formatCurrency(11.5)).toMatch(/11/)
   })
+  // U06: the amount first in Portuguese (the default), the symbol first in English.
+  it('follows the UI locale when given one', () => {
+    expect(formatCurrency(12.5).replace(/\s/g, ' ')).toBe('12,50 €')
+    expect(formatCurrency(12.5, 'pt')).toBe(formatCurrency(12.5))
+    expect(formatCurrency(12.5, 'en')).toBe('€12.50')
+    expect(formatCurrency(1250, 'en')).toBe('€1,250.00')
+  })
 })
 
 describe('STATUS_LABELS', () => {

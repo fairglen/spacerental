@@ -23,8 +23,13 @@ export function fillTemplate(template: string, values: Record<string, string | n
   return Object.entries(values).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), template)
 }
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(amount)
+// U06: Portuguese writes the amount first ("12,50 €"), English the symbol
+// ("€12.50"); en-IE is English where the euro is the currency. Callers that
+// pass no locale keep the Portuguese form they always had.
+const CURRENCY_LOCALES: Record<Locale, string> = { pt: 'pt-PT', en: 'en-IE' }
+
+export function formatCurrency(amount: number, locale: Locale = 'pt'): string {
+  return new Intl.NumberFormat(CURRENCY_LOCALES[locale], { style: 'currency', currency: 'EUR' }).format(amount)
 }
 
 /** The booking status labels in one language (B65). */
