@@ -140,8 +140,8 @@ describe('locale-aware labels (B65)', () => {
 
   it('packSplitLine keeps the Portuguese line by default and follows the locale when given', () => {
     const debit = { purchase_id: 'p-1', hours: 2, package_name: null, expires_at: '2026-10-03T12:00:00Z' }
-    expect(packSplitLine(debit)).toBe('2h · Pack · expira 3 out')
-    expect(packSplitLine(debit, 'en')).toBe('2h · Pack · expires 3 Oct')
+    expect(packSplitLine(debit)).toBe('2h · Pack · expira 3 out 2026')
+    expect(packSplitLine(debit, 'en')).toBe('2h · Pack · expires 3 Oct 2026')
     expect(packSplitLines([{ ...debit, package_name: 'Pack 10h', expires_at: null }], 'en')).toEqual(['2h · Pack 10h'])
   })
 

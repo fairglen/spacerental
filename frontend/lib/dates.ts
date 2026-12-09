@@ -24,14 +24,16 @@ export function formatDateShort(dateStr: string, locale: Locale = 'pt'): string 
 
 /**
  * The operator's per-pack split of a booking's hours (H02): one line per
- * purchase, "2h · Pack 10h · expira 3 out". Empty when the booking holds no
- * hours or the response did not carry the split.
+ * purchase, "2h · Pack 10h · expira 3 out 2026". With the year (U01): a pack
+ * is valid for a year or longer, so a day and a month alone do not say when.
+ * Empty when the booking holds no hours or the response did not carry the
+ * split.
  */
 export function packSplitLine(d: BookingPackageDebit, locale: Locale = 'pt'): string {
   const packs = catalog(locale).packs
   const parts = [formatHours(d.hours), d.package_name ?? packs.pack_fallback]
   if (d.expires_at) {
-    parts.push(fillTemplate(packs.split_expires, { date: format(parseISO(d.expires_at), 'd MMM', { locale: dateFnsLocale(locale) }) }))
+    parts.push(fillTemplate(packs.split_expires, { date: format(parseISO(d.expires_at), 'd MMM yyyy', { locale: dateFnsLocale(locale) }) }))
   }
   return parts.join(' · ')
 }

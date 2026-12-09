@@ -238,7 +238,7 @@ function UserDetail({ userId }: { userId: string }) {
           <h2 id="banco" className="text-base font-semibold text-foreground">Banco de horas</h2>
           <p data-testid="user-hour-bank" className="text-sm text-muted-foreground mt-1">
             <span className="font-semibold text-foreground">{formatHours(balance.hours_available)} disponíveis</span>
-            {balance.hours_expiring_next && <> · {formatHours(balance.hours_expiring_next.hours)} expiram a {format(parseISO(balance.hours_expiring_next.expires_at), "d 'de' MMM", { locale: pt })}.</>}
+            {balance.hours_expiring_next && <> · {formatHours(balance.hours_expiring_next.hours)} expiram a {format(parseISO(balance.hours_expiring_next.expires_at), "d 'de' MMMM 'de' yyyy", { locale: pt })}.</>}
           </p>
           {purchases.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Sem packs.</p> : (
             <table className="mt-3 w-full text-sm">
