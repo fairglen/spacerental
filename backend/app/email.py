@@ -40,6 +40,7 @@ from decimal import Decimal
 from functools import cache
 from html import escape
 from typing import Any
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import boto3
@@ -48,6 +49,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import BackgroundTasks
 
 from app.config import BRAND_NAME, settings
+from app.i18n import DEFAULT_LOCALE, normalize_locale
 
 logger = logging.getLogger("app.email")
 
@@ -183,35 +185,67 @@ class StubEmailGateway(EmailGateway):
         )
 
 
-# ─── Portuguese content templates ──────────────────────────────────────────
+# ─── Content templates ─────────────────────────────────────────────────────
+#
+# Portuguese is the language of every template; the booking confirmation and
+# cancellation also exist in English (U09) and take a `locale` — see
+# `app/i18n.py` for where it comes from on each send path.
 
-_WEEKDAYS_PT = (
-    "segunda-feira",
-    "terça-feira",
-    "quarta-feira",
-    "quinta-feira",
-    "sexta-feira",
-    "sábado",
-    "domingo",
-)
-_MONTHS_PT = (
-    "janeiro",
-    "fevereiro",
-    "março",
-    "abril",
-    "maio",
-    "junho",
-    "julho",
-    "agosto",
-    "setembro",
-    "outubro",
-    "novembro",
-    "dezembro",
-)
+_WEEKDAYS = {
+    "pt": (
+        "segunda-feira",
+        "terça-feira",
+        "quarta-feira",
+        "quinta-feira",
+        "sexta-feira",
+        "sábado",
+        "domingo",
+    ),
+    "en": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
+}
+_MONTHS = {
+    "pt": (
+        "janeiro",
+        "fevereiro",
+        "março",
+        "abril",
+        "maio",
+        "junho",
+        "julho",
+        "agosto",
+        "setembro",
+        "outubro",
+        "novembro",
+        "dezembro",
+    ),
+    "en": (
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ),
+}
 
 
-def _format_datetime_pt(start: datetime, end: datetime) -> tuple[str, str]:
-    """Return (date, time-range) strings in Portuguese, Lisbon local time.
+def _format_date(when: datetime, locale: str) -> str:
+    """The day as "8 de outubro de 2026" / "8 October 2026", Lisbon local time."""
+    local = when.astimezone(LISBON_TZ)
+    month = _MONTHS[locale][local.month - 1]
+    if locale == "en":
+        return f"{local.day} {month} {local.year}"
+    return f"{local.day} de {month} de {local.year}"
+
+
+def _format_datetime(start: datetime, end: datetime, locale: str) -> tuple[str, str]:
+    """Return (date, time-range) strings in `locale`, Lisbon local time.
 
     Hand-rolled instead of relying on the system locale: slim Docker Python
     images don't ship `pt_PT`, and adding one is more moving parts than a
@@ -219,12 +253,14 @@ def _format_datetime_pt(start: datetime, end: datetime) -> tuple[str, str]:
     """
     local_start = start.astimezone(LISBON_TZ)
     local_end = end.astimezone(LISBON_TZ)
-    date_str = (
-        f"{_WEEKDAYS_PT[local_start.weekday()]}, {local_start.day} de "
-        f"{_MONTHS_PT[local_start.month - 1]} de {local_start.year}"
-    )
-    time_str = f"{local_start.strftime('%H:%M')} às {local_end.strftime('%H:%M')}"
+    date_str = f"{_WEEKDAYS[locale][local_start.weekday()]}, {_format_date(start, locale)}"
+    joiner = "to" if locale == "en" else "às"
+    time_str = f"{local_start.strftime('%H:%M')} {joiner} {local_end.strftime('%H:%M')}"
     return date_str, time_str
+
+
+def _format_datetime_pt(start: datetime, end: datetime) -> tuple[str, str]:
+    return _format_datetime(start, end, "pt")
 
 
 def format_datetime_pt(start: datetime, end: datetime) -> tuple[str, str]:
@@ -233,26 +269,291 @@ def format_datetime_pt(start: datetime, end: datetime) -> tuple[str, str]:
 
 
 def _format_date_pt(when: datetime) -> str:
-    local = when.astimezone(LISBON_TZ)
-    return f"{local.day} de {_MONTHS_PT[local.month - 1]} de {local.year}"
+    return _format_date(when, "pt")
+
+
+# ─── The shell every HTML email is sent in (U09) ───────────────────────────
+#
+# Mail clients are not browsers: Outlook renders with Word, Gmail drops most
+# of a stylesheet. So the layout is tables with inline styles, at most 600 px
+# wide, with the font repeated on every cell that holds text (Outlook does
+# not inherit it into a nested table). The one <style> block is progressive
+# enhancement only — the narrow-screen padding and the dark palette for the
+# clients that honour `prefers-color-scheme` (Apple Mail, iOS Mail); a client
+# that ignores it shows the light version or applies its own inversion, which
+# the mid-tone brand green of the logo and the links survives.
+
+_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+_TEXT_COLOR = "#1f2a24"
+_MUTED_COLOR = "#5b6b62"
+# The site's primary: 5.1:1 on white, so it can carry link and button text.
+_BRAND_COLOR = "#3d7a5e"
+_RULE_COLOR = "#dfe7e2"
+
+_SHELL_CSS = (
+    ":root{color-scheme:light dark;supported-color-schemes:light dark}"
+    f".fs-card a{{color:{_BRAND_COLOR}}}"
+    # A body that opens with a bare <p> (the messages not restyled yet) would
+    # add its top margin to the card's padding.
+    ".fs-pad>:first-child{margin-top:0}"
+    "@media only screen and (max-width:620px){.fs-pad{padding:24px 20px!important}}"
+    "@media (prefers-color-scheme:dark){"
+    ".fs-bg{background-color:#111714!important}"
+    ".fs-card{background-color:#1a221e!important;border-color:#2b3832!important}"
+    ".fs-text,.fs-heading{color:#e7efea!important}"
+    ".fs-muted{color:#a9b8b0!important}"
+    ".fs-summary{background-color:#222d28!important;border-color:#2f4037!important}"
+    ".fs-rule{border-color:#2b3832!important}"
+    ".fs-card a{color:#8fd0ad!important}"
+    ".fs-button{border-color:#8fd0ad!important}"
+    "}"
+)
+
+# The logo file is 600 x 546; shown 120 px wide in the signature.
+_LOGO_WIDTH = 120
+_LOGO_HEIGHT = 109
+
+_SIGN_OFF = {
+    "pt": ("Até breve,", f"A equipa {BRAND_NAME}"),
+    "en": ("See you soon,", f"The {BRAND_NAME} team"),
+}
+
+
+def _sign_off_text(locale: str) -> str:
+    greeting, team = _SIGN_OFF[locale]
+    return f"{greeting}\n{team}\n"
+
+
+def _sign_off_html(locale: str) -> str:
+    greeting, team = _SIGN_OFF[locale]
+    return f'<p style="margin:28px 0 12px">{escape(greeting)}<br />{escape(team)}</p>'
 
 
 # Every customer email ends the same way; the operator-facing support mail
-# (an internal forward) does not.
-SIGN_OFF_TEXT = f"Até breve,\nA equipa {BRAND_NAME}\n"
-SIGN_OFF_HTML = f"<p>Até breve,<br />A equipa {escape(BRAND_NAME)}</p>"
+# (an internal forward) does not. The logo follows in the shell, so in a
+# customer email it sits right below "A equipa FlowSpace".
+SIGN_OFF_TEXT = _sign_off_text("pt")
+SIGN_OFF_HTML = _sign_off_html("pt")
 
 
-def _branded(html_body: str) -> str:
-    """Every HTML email opens with the logo (B50): an absolute URL on the
-    frontend, where the brand set is served, 200 px wide so mail clients
-    that ignore CSS still size it. The text part carries no header."""
+def _branded(html_body: str, *, lang: str = DEFAULT_LOCALE, preheader: str = "") -> str:
+    """The shell of every HTML email: `html_body` in a 600 px card, closed by
+    the logo — small, in the signature, no longer the first thing shown (U09;
+    it opened every email since B50). The logo is an absolute URL on the
+    frontend, where the brand set is served, with its size in attributes so a
+    client that ignores CSS still sizes it. `preheader` is the line an inbox
+    shows next to the subject. The text part carries neither."""
     logo = f"{settings.FRONTEND_URL.rstrip('/')}/brand/logo-email.png"
-    header = (
-        f'<p><img src="{escape(logo)}" width="200" height="182" alt="{escape(BRAND_NAME)}" '
-        'style="display:block;width:200px;height:auto" /></p>'
+    hidden = (
+        '<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">'
+        f"{escape(preheader)}</div>"
+        if preheader
+        else ""
     )
-    return header + html_body
+    return (
+        "<!DOCTYPE html>"
+        f'<html lang="{escape(lang, quote=True)}">'
+        "<head>"
+        '<meta charset="utf-8" />'
+        '<meta name="viewport" content="width=device-width, initial-scale=1" />'
+        '<meta name="color-scheme" content="light dark" />'
+        '<meta name="supported-color-schemes" content="light dark" />'
+        f"<title>{escape(BRAND_NAME)}</title>"
+        f"<style>{_SHELL_CSS}</style>"
+        "</head>"
+        '<body class="fs-bg" style="margin:0;padding:0;background-color:#f4f7f5">'
+        f"{hidden}"
+        '<table role="presentation" class="fs-bg" width="100%" cellpadding="0" cellspacing="0" '
+        'border="0" style="background-color:#f4f7f5">'
+        '<tr><td align="center" style="padding:24px 12px">'
+        '<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" '
+        'cellspacing="0" border="0"><tr><td><![endif]-->'
+        '<table role="presentation" class="fs-card" width="100%" cellpadding="0" cellspacing="0" '
+        'border="0" style="max-width:600px;background-color:#ffffff;'
+        f'border:1px solid {_RULE_COLOR};border-radius:12px">'
+        '<tr><td class="fs-pad fs-text" align="left" style="padding:32px;'
+        f'font-family:{_FONT};font-size:16px;line-height:1.5;color:{_TEXT_COLOR}">'
+        f"{html_body}"
+        f'<img src="{escape(logo, quote=True)}" width="{_LOGO_WIDTH}" height="{_LOGO_HEIGHT}" '
+        f'alt="{escape(BRAND_NAME, quote=True)}" '
+        f'style="display:block;width:{_LOGO_WIDTH}px;height:auto;border:0" />'
+        "</td></tr></table>"
+        "<!--[if mso]></td></tr></table><![endif]-->"
+        "</td></tr></table>"
+        "</body></html>"
+    )
+
+
+def _heading_html(text: str) -> str:
+    return (
+        f'<h1 class="fs-heading" style="margin:0 0 8px;font-family:{_FONT};font-size:24px;'
+        f'line-height:1.3;font-weight:700;color:{_TEXT_COLOR}">{escape(text)}</h1>'
+    )
+
+
+def _summary_html(rows: list[tuple[str, str]]) -> str:
+    """Label/value pairs in one tinted block — the booking at a glance."""
+    cells = "".join(
+        "<tr>"
+        f'<td class="fs-muted" width="84" valign="top" style="padding:6px 12px 6px 0;'
+        f"font-family:{_FONT};font-size:14px;line-height:1.5;color:{_MUTED_COLOR};"
+        f'white-space:nowrap">{escape(label)}</td>'
+        f'<td class="fs-text" valign="top" style="padding:6px 0;font-family:{_FONT};'
+        f'font-size:16px;line-height:1.4;font-weight:600;color:{_TEXT_COLOR}">{escape(value)}</td>'
+        "</tr>"
+        for label, value in rows
+    )
+    # The space below is padding on a cell: Outlook ignores a table's margin.
+    return (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+        '<tr><td style="padding:0 0 24px">'
+        '<table role="presentation" class="fs-summary" width="100%" cellpadding="0" '
+        'cellspacing="0" border="0" style="background-color:#eef5f1;border:1px solid #dbe8e1;'
+        'border-radius:10px">'
+        '<tr><td style="padding:12px 20px">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+        f"{cells}"
+        "</table></td></tr></table>"
+        "</td></tr></table>"
+    )
+
+
+def _secondary_action_html(*, note: str, label: str, url: str) -> str:
+    """An outlined button under a rule, with the one line that explains it:
+    there when wanted, out of the way of the message itself."""
+    safe_url = escape(url, quote=True)
+    return (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+        f'<tr><td class="fs-rule fs-muted" style="border-top:1px solid {_RULE_COLOR};'
+        f"padding:20px 0 12px;font-family:{_FONT};font-size:14px;line-height:1.5;"
+        f'color:{_MUTED_COLOR}">{escape(note)}</td></tr>'
+        "<tr><td>"
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+        f'<td class="fs-button" style="border:1px solid {_BRAND_COLOR};border-radius:8px;'
+        f'padding:9px 18px;font-family:{_FONT};font-size:15px;line-height:1.4;font-weight:600">'
+        f'<a href="{safe_url}" style="color:{_BRAND_COLOR};text-decoration:none">'
+        f"{escape(label)}</a></td>"
+        "</tr></table>"
+        "</td></tr></table>"
+    )
+
+
+# ─── Where the booked space is ─────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class EmailLocation:
+    """The address of a booking's space as the confirmation shows it."""
+
+    lines: tuple[str, ...]
+    directions_url: str | None
+
+
+def space_location(space: Any) -> EmailLocation | None:
+    """The address and the "Como chegar" link of a space, from its own
+    columns — the same rules as the app's "Onde estamos" block
+    (`frontend/lib/location.ts`): street, then "postcode city", built only
+    from the parts that exist; directions to the coordinates when the space
+    has them, otherwise a search for the address. None when the space says
+    nothing about where it is."""
+
+    def clean(value: str | None) -> str:
+        return (value or "").strip()
+
+    locality = " ".join(part for part in (clean(space.postal_code), clean(space.city)) if part)
+    lines = tuple(line for line in (clean(space.address), locality) if line)
+    if space.latitude is not None and space.longitude is not None:
+        directions_url: str | None = (
+            f"https://www.google.com/maps/dir/?api=1&destination={space.latitude},{space.longitude}"
+        )
+    elif lines:
+        directions_url = (
+            f"https://www.google.com/maps/search/?api=1&query={quote(', '.join(lines), safe='')}"
+        )
+    else:
+        directions_url = None
+    if not lines and directions_url is None:
+        return None
+    return EmailLocation(lines=lines, directions_url=directions_url)
+
+
+# ─── Booking confirmation and cancellation ─────────────────────────────────
+
+_BOOKING_COPY: dict[str, dict[str, str]] = {
+    "pt": {
+        "confirmed_subject": "Reserva confirmada — {room}",
+        "confirmed_heading": "Reserva confirmada",
+        "confirmed_lead": "Está tudo pronto. Estes são os dados da sua reserva:",
+        "changed_subject": "Reserva alterada — {room}",
+        "changed_heading": "Reserva alterada",
+        "changed_lead": "A sua reserva foi alterada. Estes são os novos dados:",
+        "cancelled_subject": "Reserva cancelada — {room}",
+        "cancelled_heading": "Reserva cancelada",
+        "cancelled_lead": "A sua reserva foi cancelada.",
+        "space": "Espaço",
+        "room": "Sala",
+        "date": "Data",
+        "time": "Horário",
+        "address": "Morada",
+        "directions": "Como chegar",
+        "cancel_note": "Mudança de planos? Pode cancelar até 24 horas antes do início.",
+        "cancel_action": "Cancelar reserva",
+        "cancel_text": "Pode cancelar esta reserva (até 24 horas antes do início) em:",
+        "credit": "As {hours} pagas ficaram no seu banco de horas, válidas até {until}.",
+        "credit_link": "Pode usá-las numa nova reserva",
+        "credit_tail": ", sem novo pagamento.",
+        "credit_text": "Pode usá-las numa nova reserva, sem novo pagamento:",
+        "rebook_note": "Pode fazer uma nova reserva quando quiser.",
+        "rebook_action": "Fazer nova reserva",
+        "rebook_text": "Pode fazer uma nova reserva em:",
+    },
+    "en": {
+        "confirmed_subject": "Booking confirmed — {room}",
+        "confirmed_heading": "Booking confirmed",
+        "confirmed_lead": "You're all set. Here are your booking details:",
+        "changed_subject": "Booking changed — {room}",
+        "changed_heading": "Booking changed",
+        "changed_lead": "Your booking has been changed. These are the new details:",
+        "cancelled_subject": "Booking cancelled — {room}",
+        "cancelled_heading": "Booking cancelled",
+        "cancelled_lead": "Your booking has been cancelled.",
+        "space": "Space",
+        "room": "Room",
+        "date": "Date",
+        "time": "Time",
+        "address": "Address",
+        "directions": "Get directions",
+        "cancel_note": "Change of plans? You can cancel up to 24 hours before the start.",
+        "cancel_action": "Cancel booking",
+        "cancel_text": "You can cancel this booking (up to 24 hours before the start) at:",
+        "credit": "The {hours} you paid for are now in your hour bank, valid until {until}.",
+        "credit_link": "You can use them for a new booking",
+        "credit_tail": ", with no new payment.",
+        "credit_text": "You can use them for a new booking, with no new payment:",
+        "rebook_note": "You can make a new booking whenever you like.",
+        "rebook_action": "Make a new booking",
+        "rebook_text": "You can make a new booking at:",
+    },
+}
+
+
+def _format_hours(hours: Decimal, locale: str) -> str:
+    text = f"{hours:.2f}".rstrip("0").rstrip(".")
+    if locale == "en":
+        return f"{text} hour" if text == "1" else f"{text} hours"
+    text = text.replace(".", ",")
+    return f"{text} hora" if text == "1" else f"{text} horas"
+
+
+def _booking_rows(
+    copy: dict[str, str], *, space_name: str, room_name: str, date_str: str, time_str: str
+) -> list[tuple[str, str]]:
+    return [
+        (copy["space"], space_name),
+        (copy["room"], room_name),
+        (copy["date"], date_str),
+        (copy["time"], time_str),
+    ]
 
 
 def booking_confirmation_email(
@@ -263,50 +564,76 @@ def booking_confirmation_email(
     start_time: datetime,
     end_time: datetime,
     changed: bool = False,
+    location: EmailLocation | None = None,
+    locale: str = DEFAULT_LOCALE,
 ) -> EmailMessage:
     """The confirmation; with `changed`, the same message for a booking an
-    operator moved (A01) — one added line, not a second template."""
-    date_str, time_str = _format_datetime_pt(start_time, end_time)
+    operator moved (A01) — its heading and one line differ, not the template.
+
+    Heading, one line, the booking in a summary block, where the space is
+    (`location`, when the space has an address) and how to get there, then
+    "Cancelar reserva" as the secondary action it is (U09)."""
+    locale = normalize_locale(locale)
+    copy = _BOOKING_COPY[locale]
+    kind = "changed" if changed else "confirmed"
+    date_str, time_str = _format_datetime(start_time, end_time, locale)
     cancel_url = f"{settings.FRONTEND_URL}/dashboard"
-    subject = f"Reserva {'alterada' if changed else 'confirmada'} — {room_name}"
-    lead = (
-        "A sua reserva foi alterada. Estes são os novos dados:"
-        if changed
-        else "A sua reserva foi confirmada!"
+    rows = _booking_rows(
+        copy, space_name=space_name, room_name=room_name, date_str=date_str, time_str=time_str
     )
+
+    location_text = location_html = ""
+    if location is not None:
+        if location.lines:
+            location_text += f"{copy['address']}: {', '.join(location.lines)}\n"
+            location_html += (
+                f'<p class="fs-muted" style="margin:0 0 2px;font-size:14px;color:{_MUTED_COLOR}">'
+                f"{escape(copy['address'])}</p>"
+                '<p style="margin:0 0 6px">'
+                f"{'<br />'.join(escape(line) for line in location.lines)}</p>"
+            )
+        if location.directions_url:
+            location_text += f"{copy['directions']}: {location.directions_url}\n"
+            location_html += (
+                '<p style="margin:0">'
+                f'<a href="{escape(location.directions_url, quote=True)}" '
+                f'style="color:{_BRAND_COLOR};font-weight:600">{escape(copy["directions"])}</a></p>'
+            )
+        location_text += "\n"
+        location_html = (
+            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+            f'<tr><td class="fs-text" style="padding:0 0 28px;font-family:{_FONT};font-size:16px;'
+            f'line-height:1.5;color:{_TEXT_COLOR}">{location_html}</td></tr></table>'
+        )
+
     text_body = (
-        f"{lead}\n\n"
-        f"Espaço: {space_name}\n"
-        f"Sala: {room_name}\n"
-        f"Data: {date_str}\n"
-        f"Horário: {time_str}\n\n"
-        "Pode cancelar esta reserva (até 24 horas antes do início) em:\n"
+        f"{copy[f'{kind}_heading']}\n\n"
+        f"{copy[f'{kind}_lead']}\n\n"
+        + "".join(f"{label}: {value}\n" for label, value in rows)
+        + "\n"
+        f"{location_text}"
+        f"{copy['cancel_text']}\n"
         f"{cancel_url}\n\n"
-        f"{SIGN_OFF_TEXT}"
+        f"{_sign_off_text(locale)}"
     )
-    safe_space_name = escape(space_name)
-    safe_room_name = escape(room_name)
-    safe_date_str = escape(date_str)
-    safe_time_str = escape(time_str)
-    safe_cancel_url = escape(cancel_url, quote=True)
-
     html_body = (
-        f"<p>{escape(lead)}</p>"
-        "<ul>"
-        f"<li><strong>Espaço:</strong> {safe_space_name}</li>"
-        f"<li><strong>Sala:</strong> {safe_room_name}</li>"
-        f"<li><strong>Data:</strong> {safe_date_str}</li>"
-        f"<li><strong>Horário:</strong> {safe_time_str}</li>"
-        "</ul>"
-        f'<p><a href="{safe_cancel_url}">Cancelar reserva</a></p>'
-        f"{SIGN_OFF_HTML}"
+        _heading_html(copy[f"{kind}_heading"])
+        + f'<p style="margin:0 0 20px">{escape(copy[f"{kind}_lead"])}</p>'
+        + _summary_html(rows)
+        + location_html
+        + _secondary_action_html(
+            note=copy["cancel_note"], label=copy["cancel_action"], url=cancel_url
+        )
+        + _sign_off_html(locale)
     )
-    return EmailMessage(to=to, subject=subject, html_body=_branded(html_body), text_body=text_body)
-
-
-def _format_hours_pt(hours: Decimal) -> str:
-    text = f"{hours:.2f}".rstrip("0").rstrip(".").replace(".", ",")
-    return f"{text} hora" if text == "1" else f"{text} horas"
+    return EmailMessage(
+        to=to,
+        subject=copy[f"{kind}_subject"].format(room=room_name),
+        html_body=_branded(
+            html_body, lang=locale, preheader=f"{room_name}, {date_str}, {time_str}"
+        ),
+        text_body=text_body,
+    )
 
 
 def booking_cancellation_email(
@@ -318,48 +645,54 @@ def booking_cancellation_email(
     end_time: datetime,
     credit_hours: Decimal | None = None,
     credit_expires_at: datetime | None = None,
+    locale: str = DEFAULT_LOCALE,
 ) -> EmailMessage:
-    date_str, time_str = _format_datetime_pt(start_time, end_time)
+    locale = normalize_locale(locale)
+    copy = _BOOKING_COPY[locale]
+    date_str, time_str = _format_datetime(start_time, end_time, locale)
     browse_url = f"{settings.FRONTEND_URL}/spaces"
     bank_url = f"{settings.FRONTEND_URL}/dashboard"
-    subject = f"Reserva cancelada — {room_name}"
+    rows = _booking_rows(
+        copy, space_name=space_name, room_name=room_name, date_str=date_str, time_str=time_str
+    )
     # K01: the paid hours are in the bank, not refunded — say so, with the
     # expiry, so the customer knows what to do with them.
     credit_text = credit_html = ""
     if credit_hours is not None and credit_hours > 0 and credit_expires_at is not None:
-        hours_str = _format_hours_pt(credit_hours)
-        until = _format_date_pt(credit_expires_at)
-        credit_text = (
-            f"As {hours_str} pagas ficaram no seu banco de horas, válidas até {until}. "
-            f"Pode usá-las numa nova reserva, sem novo pagamento:\n{bank_url}\n\n"
+        credit = copy["credit"].format(
+            hours=_format_hours(credit_hours, locale), until=_format_date(credit_expires_at, locale)
         )
+        credit_text = f"{credit} {copy['credit_text']}\n{bank_url}\n\n"
         credit_html = (
-            f"<p>As {hours_str} pagas ficaram no seu banco de horas, válidas até {until}. "
-            f'<a href="{bank_url}">Pode usá-las numa nova reserva</a>, sem novo pagamento.</p>'
+            f'<p style="margin:0 0 24px">{escape(credit)} '
+            f'<a href="{escape(bank_url, quote=True)}" style="color:{_BRAND_COLOR}">'
+            f"{escape(copy['credit_link'])}</a>{escape(copy['credit_tail'])}</p>"
         )
     text_body = (
-        "A sua reserva foi cancelada.\n\n"
-        f"Espaço: {space_name}\n"
-        f"Sala: {room_name}\n"
-        f"Data: {date_str}\n"
-        f"Horário: {time_str}\n\n"
+        f"{copy['cancelled_heading']}\n\n"
+        f"{copy['cancelled_lead']}\n\n"
+        + "".join(f"{label}: {value}\n" for label, value in rows)
+        + "\n"
         f"{credit_text}"
-        f"Pode fazer uma nova reserva em:\n{browse_url}\n\n"
-        f"{SIGN_OFF_TEXT}"
+        f"{copy['rebook_text']}\n{browse_url}\n\n"
+        f"{_sign_off_text(locale)}"
     )
     html_body = (
-        "<p>A sua reserva foi cancelada.</p>"
-        "<ul>"
-        f"<li><strong>Espaço:</strong> {space_name}</li>"
-        f"<li><strong>Sala:</strong> {room_name}</li>"
-        f"<li><strong>Data:</strong> {date_str}</li>"
-        f"<li><strong>Horário:</strong> {time_str}</li>"
-        "</ul>"
-        f"{credit_html}"
-        f'<p><a href="{browse_url}">Fazer nova reserva</a></p>'
-        f"{SIGN_OFF_HTML}"
+        _heading_html(copy["cancelled_heading"])
+        + f'<p style="margin:0 0 20px">{escape(copy["cancelled_lead"])}</p>'
+        + _summary_html(rows)
+        + credit_html
+        + _secondary_action_html(
+            note=copy["rebook_note"], label=copy["rebook_action"], url=browse_url
+        )
+        + _sign_off_html(locale)
     )
-    return EmailMessage(to=to, subject=subject, html_body=_branded(html_body), text_body=text_body)
+    return EmailMessage(
+        to=to,
+        subject=copy["cancelled_subject"].format(room=room_name),
+        html_body=_branded(html_body, lang=locale),
+        text_body=text_body,
+    )
 
 
 SUPPORT_CATEGORY_LABELS_PT = {
