@@ -4996,6 +4996,24 @@ Shared rules for the batch:
   merging silently, and is fixed by re-pointing its `down_revision` at the
   first one's revision.
 
+**Integration check (2026-12-09).** The nine branches were merged together,
+in PR-number order, onto `main` at `4020642` in a scratch worktree that was
+never pushed. Eight merge cleanly; U05 after U04 conflicts on
+`backend/alembic/HEAD` only, as designed (resolved there by pointing
+`0024_payg_hourly_rate` at `0023_venue_copy_room_details`). One conflict git
+could not see: U06 gives `formatCurrency` an optional locale and U05 passed
+the bare function to `Array.map`, so the two together failed the type check —
+fixed on U05's branch (`b43144b`), correct in either merge order. On the
+merged tree: `tsc` and ESLint clean, Vitest 957 passed, production build OK,
+backend 1403 passed / 2 skipped, the migration round trip
+(upgrade → check → downgrade → upgrade → check) clean with one head, the
+static site's `render-static.py --check` clean, Playwright 108 passed / 8
+skipped / 2 failed on the full run — `security-headers.spec.ts:45` (429: the
+report limiter still held an aborted earlier run's budget) and
+`week-view.spec.ts:35` (checkout redirect timeout under four workers) — and
+both pass when re-run, twice each. Not covered: the perf budgets of the merged
+tree, which only CI measures.
+
 ### U01 — Expiry dates without the year
 
 **Priority: P1. State: IN PROGRESS** — [PR #209](https://github.com/fairglen/spacerental/pull/209) open, checks green, awaiting the owner's review and merge. Branch: `fix/expiry-date-year`.
