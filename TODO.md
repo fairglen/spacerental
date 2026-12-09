@@ -5016,7 +5016,7 @@ tree, which only CI measures.
 
 ### U01 — Expiry dates without the year
 
-**Priority: P1. State: IN PROGRESS** — [PR #209](https://github.com/fairglen/spacerental/pull/209) open, checks green, awaiting the owner's review and merge. Branch: `fix/expiry-date-year`.
+**Priority: P1. State: DONE** — [PR #209](https://github.com/fairglen/spacerental/pull/209) merged by the owner on 2026-12-09 as `fd77d27`. Branch: `fix/expiry-date-year`.
 The hour-bank banner on `/dashboard/packages` ("… expiram a 17 de nov.") and
 the other credit/pack expiry dates drop the year. Acceptance: every customer-
 and operator-facing pack or credit expiry date shows day, month and year in
@@ -5036,7 +5036,7 @@ in the PR; alternatives described.
 
 ### U03 — Room card actions misaligned
 
-**Priority: P1. State: IN PROGRESS** — [PR #210](https://github.com/fairglen/spacerental/pull/210) open, checks green, awaiting the owner's review and merge. Branch: `fix/room-card-alignment`.
+**Priority: P1. State: DONE** — [PR #210](https://github.com/fairglen/spacerental/pull/210) merged by the owner on 2026-12-09 as `8ca8de3`. Branch: `fix/room-card-alignment`.
 "Reservar Esta Sala" sits at a different height on each card when the cards
 have different numbers of tags. Acceptance: equal-height cards with the action
 pinned to the bottom regardless of tag count, title wrapping or description
@@ -5071,7 +5071,7 @@ the seed.
 
 ### U06 — Pack price per hour instead of "Poupe … face ao preço à hora"
 
-**Priority: P1. State: IN PROGRESS** — [PR #214](https://github.com/fairglen/spacerental/pull/214) open, checks green, awaiting the owner's review and merge. Branch: `feat/package-price-per-hour`.
+**Priority: P1. State: DONE** — [PR #214](https://github.com/fairglen/spacerental/pull/214) merged by the owner on 2026-12-09 as `4dd77d7`. Branch: `feat/package-price-per-hour`.
 Acceptance: each pack shows its effective price per hour (price ÷ hours) next
 to the avulso price, formatted per locale ("12,50 €/hora · avulso: 15,00
 €/hora" / "€12.50/hour · pay-as-you-go: €15.00/hour"); a pack that is not
@@ -5080,7 +5080,7 @@ where it lives today (the rooms' rate); follows U05's value once that merges.
 
 ### U07 — "Salas / Rooms" in the menu lands on the map
 
-**Priority: P1. State: IN PROGRESS** — [PR #212](https://github.com/fairglen/spacerental/pull/212) open, checks green, awaiting the owner's review and merge. Branch: `fix/rooms-nav-anchor`.
+**Priority: P1. State: DONE** — [PR #212](https://github.com/fairglen/spacerental/pull/212) merged by the owner on 2026-12-09 as `618fe50`. Branch: `fix/rooms-nav-anchor`.
 Acceptance: the link ends with the "Salas Disponíveis / Available Rooms"
 heading at the top of the viewport, just below the sticky header — clicked
 from another page, loaded directly with the hash, and on mobile — and
@@ -5088,7 +5088,7 @@ late-loading content (map iframe, photos) does not move it; a browser test.
 
 ### U08 — "Agendar visita / Book a visit" page
 
-**Priority: P1. State: IN PROGRESS** — [PR #216](https://github.com/fairglen/spacerental/pull/216) open, checks green, awaiting the owner's review and merge. Branch: `feat/book-a-visit`.
+**Priority: P1. State: DONE** — [PR #216](https://github.com/fairglen/spacerental/pull/216) merged by the owner on 2026-12-09 as `dee5a8e`. Branch: `feat/book-a-visit`.
 Acceptance: a page with its own route, linked from the hero (secondary
 button), "Como Funciona" and the footer, not from the top menu; the Help
 form's endpoint family, storage, rate limit and honeypot reused, the Help form
