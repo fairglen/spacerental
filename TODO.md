@@ -4987,6 +4987,47 @@ and its role, the `spacerental-mount-media` cloud-init step and
 `stop_instance_before_detaching = true` stops the instance briefly** during
 the apply — a short outage to schedule. Say so in the PR; wait for the OK.
 
+## Overnight UI/UX batch (U-series, U01–U09) — owner assignment 2026-12-08
+
+Delivered and archived (see the index): the nine tasks, the decisions, the
+migration order as it happened, the integration check of the nine branches
+together and the production evidence for the maintenance page are in
+[docs/backlog-archive/2026-12.md](docs/backlog-archive/2026-12.md#overnight-uiux-batch-u-series-u01u09--owner-assignment-2026-12-08).
+All nine merged on 2026-12-09 and 2026-12-10 (#209–#217) and are deployed.
+Still open here: U10.
+
+### U10 — Follow-ups the U-series raised
+
+**Priority: P3. State: QUEUED — owner decisions and small fixes.** Collected
+from the "Open questions" of the nine PRs; none blocks what was delivered.
+
+- **U04:** confirm there is a desk in all three rooms (the tag "Secretária"
+  came from Sala Brisa's "Mesa de trabalho"); the static site's search
+  snippet keeps its location wording; the opt-in `visual-gate` snapshots are
+  stale after the copy change.
+- **U05:** check in Admin → Pacotes whether revision 0024 seeded the avulso
+  price or found rooms with different prices; drop `rooms.hourly_rate` one
+  release after nothing reads it (expand/contract, CLAUDE.md §6.5).
+- **U06:** the rest of the English UI still writes "11,00 €"; the wording of
+  `dashboard.packs_empty` assumes a pack is cheaper; the static site still
+  says "10% de desconto face ao preço à hora" (links Q-H04).
+- **U07:** the hero's "Ver Salas", the pricing "Reservar Agora" and the
+  "Reservar uma sala" prompts still open `/spaces` at the top.
+- **U08:** `flowspace.pt/privacidade.html` is a Portuguese-only placeholder
+  that does not cover visit requests; no retention period for them; a
+  "visitas" filter in the admin inbox.
+- **U09:** store the customer's language so operator-triggered emails follow
+  it (needs a migration); the password-reset, set-password, invoice, help and
+  test emails keep their old Portuguese-only bodies; the emails were only
+  rendered in Chromium, never opened in Gmail, Outlook or Apple Mail.
+- **Found on the way:** the landing's three pricing cards have the button
+  misalignment U03 fixed for room cards; nine admin Vitest tests depend on
+  the machine's time zone (they pass under `TZ=UTC`, as in CI);
+  `hour-bank.spec.ts:27`, `admin-billing.spec.ts` and `week-view.spec.ts:35`
+  flaked once each under parallel workers; the e2e and perf jobs failed twice
+  on `main` at Playwright's dependency install (a 403 from the runner image's
+  Microsoft apt source), cleared by re-running the job.
+
 ## Reusable agent assignments
 
 Use these when the user is ready to start a delivery assignment. They are
@@ -5108,3 +5149,12 @@ History lives in `docs/backlog-archive/<yyyy-mm>.md`, one file per month of comp
 - **W03** — App landing copy — DONE 2026-09-22 · [2026-09.md](docs/backlog-archive/2026-09.md#w03-app-landing-copy)
 - **W04** — Seed and demo content — DONE 2026-09-22 · [2026-09.md](docs/backlog-archive/2026-09.md#w04-seed-and-demo-content)
 - **W05** — Formal register on every customer- and operator-facing surface — DONE 2026-09-22 · [2026-09.md](docs/backlog-archive/2026-09.md#w05-formal-register-on-every-customer-and-operator-facing-surface)
+- **U01** — Expiry dates without the year — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u01--expiry-dates-without-the-year)
+- **U02** — Maintenance page while a deploy is in progress — DONE 2026-12-10 · [2026-12.md](docs/backlog-archive/2026-12.md#u02--maintenance-page-while-a-deploy-is-in-progress)
+- **U03** — Room card actions misaligned — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u03--room-card-actions-misaligned)
+- **U04** — Copy, terminology and room details — DONE 2026-12-10 · [2026-12.md](docs/backlog-archive/2026-12.md#u04--copy-terminology-and-room-details)
+- **U05** — Admin: the pay-as-you-go ("avulso") hourly price — DONE 2026-12-10 · [2026-12.md](docs/backlog-archive/2026-12.md#u05--admin-the-pay-as-you-go-avulso-hourly-price)
+- **U06** — Pack price per hour instead of "Poupe … face ao preço à hora" — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u06--pack-price-per-hour-instead-of-poupe--face-ao-preço-à-hora)
+- **U07** — "Salas / Rooms" in the menu lands on the map — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u07--salas--rooms-in-the-menu-lands-on-the-map)
+- **U08** — "Agendar visita / Book a visit" page — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u08--agendar-visita--book-a-visit-page)
+- **U09** — Booking confirmation email redesign — DONE 2026-12-10 · [2026-12.md](docs/backlog-archive/2026-12.md#u09--booking-confirmation-email-redesign)
