@@ -4996,6 +4996,11 @@ Shared rules for the batch:
   merging silently, and is fixed by re-pointing its `down_revision` at the
   first one's revision.
 
+**Migration order, as it happened (2026-12-10).** U05 (#217) merged first, so `main`'s one head is
+`0024_payg_hourly_rate`. U04 (#215) then conflicted on `backend/alembic/HEAD`, as intended, and was
+resolved on its branch (`ba7b3cc`): merged with `main`, its revision renumbered to
+`0025_venue_copy_room_details` and re-pointed at 0024. Chain 0022 → 0024 → 0025, one head.
+
 **Integration check (2026-12-09).** The nine branches were merged together,
 in PR-number order, onto `main` at `4020642` in a scratch worktree that was
 never pushed. Eight merge cleanly; U05 after U04 conflicts on
@@ -5025,7 +5030,7 @@ unit/component tests on the formatter and the banner.
 
 ### U02 — Maintenance page while a deploy is in progress
 
-**Priority: P1. State: IN PROGRESS** — [PR #211](https://github.com/fairglen/spacerental/pull/211) open, checks green, awaiting the owner's review and merge. Branch: `feat/maintenance-page`.
+**Priority: P1. State: DONE** — [PR #211](https://github.com/fairglen/spacerental/pull/211) merged by the owner on 2026-12-10 as `c146896`. Branch: `feat/maintenance-page`.
 Visitors get Caddy's bare 502 while `deploy.sh` replaces the containers.
 Acceptance: a self-contained static page (inline CSS and logo, PT and EN on
 the same page, `geral@flowspace.pt`), served with **503 and `Retry-After`**
@@ -5059,7 +5064,7 @@ bootstrap defaults; the static site's generated files re-rendered.
 
 ### U05 — Admin: the pay-as-you-go ("avulso") hourly price
 
-**Priority: P1. State: IN PROGRESS** — [PR #217](https://github.com/fairglen/spacerental/pull/217) open, checks green, awaiting the owner's review and merge. Branch: `feat/admin-payg-hourly-price`.
+**Priority: P1. State: DONE** — [PR #217](https://github.com/fairglen/spacerental/pull/217) merged by the owner on 2026-12-10 as `191152b`. Branch: `feat/admin-payg-hourly-price`.
 The single-hour price is today each room's `hourly_rate`, edited room by
 room; there is no one price next to the packs. Acceptance: one
 organisation-level price, edited in the admin area next to the pack prices
