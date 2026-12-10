@@ -4989,155 +4989,44 @@ the apply — a short outage to schedule. Say so in the PR; wait for the OK.
 
 ## Overnight UI/UX batch (U-series, U01–U09) — owner assignment 2026-12-08
 
-Nine tasks from the owner's unattended overnight assignment: one PR per task,
-each on its own branch off `main` and independent of the others, opened ready
-for review, **never merged and nothing deployed by the loop**. This record is
-its own docs-only PR (`docs/ui-ux-batch-u-series`) so that the nine task PRs
-never touch this file and cannot conflict on it; it is updated with the PR
-numbers and outcomes when the batch ends. Decisions the owner did not give are
-taken the conservative way and listed under "Assumptions" in each PR.
+Delivered and archived (see the index): the nine tasks, the decisions, the
+migration order as it happened, the integration check of the nine branches
+together and the production evidence for the maintenance page are in
+[docs/backlog-archive/2026-12.md](docs/backlog-archive/2026-12.md#overnight-uiux-batch-u-series-u01u09--owner-assignment-2026-12-08).
+All nine merged on 2026-12-09 and 2026-12-10 (#209–#217) and are deployed.
+Still open here: U10.
 
-Shared rules for the batch:
+### U10 — Follow-ups the U-series raised
 
-- Every user-facing string changes in PT (pt-PT, formal register) and EN.
-- Visual changes carry before/after screenshots in `docs/ui-evidence/U0x/`.
-- Production data, infrastructure and secrets are not touched. A data change
-  ships as an Alembic revision in the PR and is flagged in its description.
-- **Migration order.** U04 and U05 each add an Alembic revision on top of
-  `0022_lock_events`. Two independent revisions on one parent leave `main`
-  with two heads, and `alembic upgrade head` then refuses to run. Both PRs
-  therefore carry `backend/alembic/HEAD` (the id of the one head) and
-  `backend/tests/test_migration_head.py` (one head, equal to that file): the
-  second PR to merge shows a conflict on `backend/alembic/HEAD` instead of
-  merging silently, and is fixed by re-pointing its `down_revision` at the
-  first one's revision.
+**Priority: P3. State: QUEUED — owner decisions and small fixes.** Collected
+from the "Open questions" of the nine PRs; none blocks what was delivered.
 
-**Migration order, as it happened (2026-12-10).** U05 (#217) merged first, so `main`'s one head is
-`0024_payg_hourly_rate`. U04 (#215) then conflicted on `backend/alembic/HEAD`, as intended, and was
-resolved on its branch (`ba7b3cc`): merged with `main`, its revision renumbered to
-`0025_venue_copy_room_details` and re-pointed at 0024. Chain 0022 → 0024 → 0025, one head.
-
-**Integration check (2026-12-09).** The nine branches were merged together,
-in PR-number order, onto `main` at `4020642` in a scratch worktree that was
-never pushed. Eight merge cleanly; U05 after U04 conflicts on
-`backend/alembic/HEAD` only, as designed (resolved there by pointing
-`0024_payg_hourly_rate` at `0023_venue_copy_room_details`). One conflict git
-could not see: U06 gives `formatCurrency` an optional locale and U05 passed
-the bare function to `Array.map`, so the two together failed the type check —
-fixed on U05's branch (`b43144b`), correct in either merge order. On the
-merged tree: `tsc` and ESLint clean, Vitest 957 passed, production build OK,
-backend 1403 passed / 2 skipped, the migration round trip
-(upgrade → check → downgrade → upgrade → check) clean with one head, the
-static site's `render-static.py --check` clean, Playwright 108 passed / 8
-skipped / 2 failed on the full run — `security-headers.spec.ts:45` (429: the
-report limiter still held an aborted earlier run's budget) and
-`week-view.spec.ts:35` (checkout redirect timeout under four workers) — and
-both pass when re-run, twice each. Not covered: the perf budgets of the merged
-tree, which only CI measures.
-
-### U01 — Expiry dates without the year
-
-**Priority: P1. State: DONE** — [PR #209](https://github.com/fairglen/spacerental/pull/209) merged by the owner on 2026-12-09 as `fd77d27`. Branch: `fix/expiry-date-year`.
-The hour-bank banner on `/dashboard/packages` ("… expiram a 17 de nov.") and
-the other credit/pack expiry dates drop the year. Acceptance: every customer-
-and operator-facing pack or credit expiry date shows day, month and year in
-both locales ("17 de novembro de 2026" / "17 November 2026" in the banner);
-unit/component tests on the formatter and the banner.
-
-### U02 — Maintenance page while a deploy is in progress
-
-**Priority: P1. State: DONE** — [PR #211](https://github.com/fairglen/spacerental/pull/211) merged by the owner on 2026-12-10 as `c146896`. Branch: `feat/maintenance-page`.
-Visitors get Caddy's bare 502 while `deploy.sh` replaces the containers.
-Acceptance: a self-contained static page (inline CSS and logo, PT and EN on
-the same page, `geral@flowspace.pt`), served with **503 and `Retry-After`**
-whenever the app behind Caddy is unreachable; wired in the least invasive way
-the single-host Compose/Caddy deployment supports; proven by the local
-production-stack test; nothing applied to production — exact activation steps
-in the PR; alternatives described.
-
-### U03 — Room card actions misaligned
-
-**Priority: P1. State: DONE** — [PR #210](https://github.com/fairglen/spacerental/pull/210) merged by the owner on 2026-12-09 as `8ca8de3`. Branch: `fix/room-card-alignment`.
-"Reservar Esta Sala" sits at a different height on each card when the cards
-have different numbers of tags. Acceptance: equal-height cards with the action
-pinned to the bottom regardless of tag count, title wrapping or description
-length, at mobile, tablet and desktop widths; a browser test measuring the
-button positions.
-
-### U04 — Copy, terminology and room details
-
-**Priority: P1. State: IN PROGRESS** — [PR #215](https://github.com/fairglen/spacerental/pull/215) open, checks green, awaiting the owner's review and merge. Branch: `feat/copy-terminology-room-details`.
-(a) the new venue description, PT and EN, two paragraphs; (b) the rentable
-unit is always "Sala/Salas" / "Room/Rooms" — no "Gabinete", "consultório",
-"office"; (c) no claim of air conditioning or soundproofing anywhere (tags,
-feature cards, descriptions, emails, SEO, the static site); (d) one tag set
-for every room, only what the descriptions and photos support; (e) capacity 4
-in every room; (f) four feature cards (Salas Equipadas, Reserva Online, Total
-Autonomia, Preços Flexíveis) on a 4/2/1 grid. Acceptance: both sites and both
-locales; the rows that live in the database (space description and tags, room
-tags and capacity) change through an Alembic data revision plus the seed and
-bootstrap defaults; the static site's generated files re-rendered.
-
-### U05 — Admin: the pay-as-you-go ("avulso") hourly price
-
-**Priority: P1. State: DONE** — [PR #217](https://github.com/fairglen/spacerental/pull/217) merged by the owner on 2026-12-10 as `191152b`. Branch: `feat/admin-payg-hourly-price`.
-The single-hour price is today each room's `hourly_rate`, edited room by
-room; there is no one price next to the packs. Acceptance: one
-organisation-level price, edited in the admin area next to the pack prices
-(positive, two decimals, EUR), read by everything that charges or shows the
-single-hour price; an Alembic revision seeds it from the current price so
-nothing changes on deploy; existing bookings and purchased packs keep what
-they were charged; integration tests for the endpoint, the charge paths and
-the seed.
-
-### U06 — Pack price per hour instead of "Poupe … face ao preço à hora"
-
-**Priority: P1. State: DONE** — [PR #214](https://github.com/fairglen/spacerental/pull/214) merged by the owner on 2026-12-09 as `4dd77d7`. Branch: `feat/package-price-per-hour`.
-Acceptance: each pack shows its effective price per hour (price ÷ hours) next
-to the avulso price, formatted per locale ("12,50 €/hora · avulso: 15,00
-€/hora" / "€12.50/hour · pay-as-you-go: €15.00/hour"); a pack that is not
-cheaper per hour shows only its own price per hour. Reads the avulso price
-where it lives today (the rooms' rate); follows U05's value once that merges.
-
-### U07 — "Salas / Rooms" in the menu lands on the map
-
-**Priority: P1. State: DONE** — [PR #212](https://github.com/fairglen/spacerental/pull/212) merged by the owner on 2026-12-09 as `618fe50`. Branch: `fix/rooms-nav-anchor`.
-Acceptance: the link ends with the "Salas Disponíveis / Available Rooms"
-heading at the top of the viewport, just below the sticky header — clicked
-from another page, loaded directly with the hash, and on mobile — and
-late-loading content (map iframe, photos) does not move it; a browser test.
-
-### U08 — "Agendar visita / Book a visit" page
-
-**Priority: P1. State: DONE** — [PR #216](https://github.com/fairglen/spacerental/pull/216) merged by the owner on 2026-12-09 as `dee5a8e`. Branch: `feat/book-a-visit`.
-Acceptance: a page with its own route, linked from the hero (secondary
-button), "Como Funciona" and the footer, not from the top menu; the Help
-form's endpoint family, storage, rate limit and honeypot reused, the Help form
-itself unchanged; name, email, phone, profession, preferred weekdays, time
-window (08:00–22:00), optional message, required consent; validation on the
-client and the server; the inbox gets the details, the visitor a confirmation
-in their language; a success state; no new third-party service.
-
-### U09 — Booking confirmation email redesign
-
-**Priority: P1. State: DONE** — [PR #213](https://github.com/fairglen/spacerental/pull/213) merged by the owner on 2026-12-10 as `46b0427`. Branch: `feat/booking-email-redesign`.
-Acceptance: heading and one line of confirmation first; Espaço, Sala, Data,
-Horário in a summary block; the address with a directions link; "Cancelar
-reserva" as a secondary action; the logo small (about 120 px) in the
-signature under "A equipa FlowSpace"; table layout with inline styles, 600 px,
-a plain-text alternative, alt text; PT and EN; the shared shell applied to the
-other transactional emails; rendered HTML/screenshots in the PR.
-
-### Note — the failed deploy of 2026-12-08 (see L04)
-
-While reading the Deploy log for U02 the loop found run 48183870097 failed at
-boot on `ACCESS_PIN_KEY` and traced it to the unpinned `cryptography` 50 → 51.
-The same finding had already been fixed on `main` by #205 and recorded as
-**L04**; nothing more is tracked here. The loop's own draft (#208) was closed
-as superseded. Its branch `fix/access-pin-key-cryptography-51` keeps one idea
-L04 may want: `canonical_pin_key()` reads a standard-base64 key as the same
-32 bytes in url-safe form, so the pin could be lifted without editing the
-production secret by hand.
+- **U04:** confirm there is a desk in all three rooms (the tag "Secretária"
+  came from Sala Brisa's "Mesa de trabalho"); the static site's search
+  snippet keeps its location wording; the opt-in `visual-gate` snapshots are
+  stale after the copy change.
+- **U05:** check in Admin → Pacotes whether revision 0024 seeded the avulso
+  price or found rooms with different prices; drop `rooms.hourly_rate` one
+  release after nothing reads it (expand/contract, CLAUDE.md §6.5).
+- **U06:** the rest of the English UI still writes "11,00 €"; the wording of
+  `dashboard.packs_empty` assumes a pack is cheaper; the static site still
+  says "10% de desconto face ao preço à hora" (links Q-H04).
+- **U07:** the hero's "Ver Salas", the pricing "Reservar Agora" and the
+  "Reservar uma sala" prompts still open `/spaces` at the top.
+- **U08:** `flowspace.pt/privacidade.html` is a Portuguese-only placeholder
+  that does not cover visit requests; no retention period for them; a
+  "visitas" filter in the admin inbox.
+- **U09:** store the customer's language so operator-triggered emails follow
+  it (needs a migration); the password-reset, set-password, invoice, help and
+  test emails keep their old Portuguese-only bodies; the emails were only
+  rendered in Chromium, never opened in Gmail, Outlook or Apple Mail.
+- **Found on the way:** the landing's three pricing cards have the button
+  misalignment U03 fixed for room cards; nine admin Vitest tests depend on
+  the machine's time zone (they pass under `TZ=UTC`, as in CI);
+  `hour-bank.spec.ts:27`, `admin-billing.spec.ts` and `week-view.spec.ts:35`
+  flaked once each under parallel workers; the e2e and perf jobs failed twice
+  on `main` at Playwright's dependency install (a 403 from the runner image's
+  Microsoft apt source), cleared by re-running the job.
 
 ## Reusable agent assignments
 
@@ -5260,3 +5149,12 @@ History lives in `docs/backlog-archive/<yyyy-mm>.md`, one file per month of comp
 - **W03** — App landing copy — DONE 2026-09-22 · [2026-09.md](docs/backlog-archive/2026-09.md#w03-app-landing-copy)
 - **W04** — Seed and demo content — DONE 2026-09-22 · [2026-09.md](docs/backlog-archive/2026-09.md#w04-seed-and-demo-content)
 - **W05** — Formal register on every customer- and operator-facing surface — DONE 2026-09-22 · [2026-09.md](docs/backlog-archive/2026-09.md#w05-formal-register-on-every-customer-and-operator-facing-surface)
+- **U01** — Expiry dates without the year — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u01--expiry-dates-without-the-year)
+- **U02** — Maintenance page while a deploy is in progress — DONE 2026-12-10 · [2026-12.md](docs/backlog-archive/2026-12.md#u02--maintenance-page-while-a-deploy-is-in-progress)
+- **U03** — Room card actions misaligned — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u03--room-card-actions-misaligned)
+- **U04** — Copy, terminology and room details — DONE 2026-12-10 · [2026-12.md](docs/backlog-archive/2026-12.md#u04--copy-terminology-and-room-details)
+- **U05** — Admin: the pay-as-you-go ("avulso") hourly price — DONE 2026-12-10 · [2026-12.md](docs/backlog-archive/2026-12.md#u05--admin-the-pay-as-you-go-avulso-hourly-price)
+- **U06** — Pack price per hour instead of "Poupe … face ao preço à hora" — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u06--pack-price-per-hour-instead-of-poupe--face-ao-preço-à-hora)
+- **U07** — "Salas / Rooms" in the menu lands on the map — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u07--salas--rooms-in-the-menu-lands-on-the-map)
+- **U08** — "Agendar visita / Book a visit" page — DONE 2026-12-09 · [2026-12.md](docs/backlog-archive/2026-12.md#u08--agendar-visita--book-a-visit-page)
+- **U09** — Booking confirmation email redesign — DONE 2026-12-10 · [2026-12.md](docs/backlog-archive/2026-12.md#u09--booking-confirmation-email-redesign)
