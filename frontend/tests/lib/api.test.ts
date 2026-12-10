@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { AxiosError, AxiosHeaders } from 'axios'
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { authApi, apiClient, spacesApi, bookingsApi, packagesApi, adminApi, invoicesApi, recurrencesApi, supportApi, accessApi, createAuthenticatedApi, withSessionRevocation } from '@/lib/api'
 
 describe('spacesApi.list', () => {
@@ -150,6 +150,36 @@ describe('createAuthenticatedApi', () => {
     plain.defaults.adapter = () => reject(401)
     await expect(plain.post('/packages/p/purchase', {})).rejects.toBeTruthy()
     expect(signOut).not.toHaveBeenCalled()
+  })
+})
+
+describe('the UI language on every request (U09)', () => {
+  // The API writes the booking emails in the language the customer is using;
+  // it learns it from Accept-Language, which both clients set from the locale
+  // switcher's current value at the moment each request goes out.
+  it('apiClient and an authenticated client send Accept-Language = the UI locale, and follow a switch', async () => {
+    const { setLocale, resetLocaleForTests } = await import('@/lib/i18n/locale')
+    resetLocaleForTests()
+    const seen: string[] = []
+    const adapter = (config: InternalAxiosRequestConfig) => {
+      seen.push(`${config.url} ${config.headers.get('Accept-Language')}`)
+      return Promise.resolve({ data: {}, status: 200, statusText: 'OK', headers: {}, config })
+    }
+    const signedIn = createAuthenticatedApi('token')
+    signedIn.defaults.adapter = adapter
+    const previous = apiClient.defaults.adapter
+    apiClient.defaults.adapter = adapter
+    try {
+      await signedIn.post('/bookings', {})
+      await apiClient.get('/spaces')
+      setLocale('en')
+      await signedIn.delete('/bookings/b-1')
+      await apiClient.get('/spaces')
+    } finally {
+      apiClient.defaults.adapter = previous
+      resetLocaleForTests()
+    }
+    expect(seen).toEqual(['/bookings pt', '/spaces pt', '/bookings/b-1 en', '/spaces en'])
   })
 })
 

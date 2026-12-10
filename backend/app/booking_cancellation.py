@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import cancellation_credit, clock, email, package_hours
 from app.email import EmailGateway
+from app.i18n import DEFAULT_LOCALE
 from app.locks import LockGateway
 from app.models.booking import Booking, BookingStatus
 from app.models.user import User
@@ -46,8 +47,13 @@ async def apply_cancellation(
     background_tasks: BackgroundTasks,
     email_gateway: EmailGateway,
     lock_gateway: LockGateway,
+    *,
+    locale: str = DEFAULT_LOCALE,
 ) -> None:
-    """Apply an already validated cancellation to a locked, eagerly loaded row."""
+    """Apply an already validated cancellation to a locked, eagerly loaded row.
+
+    `locale` is the language of the cancellation email: the customer's UI
+    language when they cancel from the app (U09)."""
     previous = booking.status
     booking.status = BookingStatus.cancelled
 
@@ -87,6 +93,7 @@ async def apply_cancellation(
             end_time=booking.end_time,
             credit_hours=credit.hours_total if credit is not None else None,
             credit_expires_at=credit.expires_at if credit is not None else None,
+            locale=locale,
         ),
     )
 

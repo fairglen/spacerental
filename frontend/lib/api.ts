@@ -1,5 +1,6 @@
-import axios from 'axios'
+import axios, { type AxiosInstance } from 'axios'
 import { publicApiUrl } from '@/lib/backendProxy'
+import { getLocale } from '@/lib/i18n/locale'
 import { sessionRevoked } from '@/lib/sessionRevoked'
 import type {
   Space, Room, Booking, Package, UserPackagePurchase, Photo,
@@ -24,10 +25,26 @@ import type {
 // this value: lib/auth.ts and lib/landing.ts resolve INTERNAL_API_URL.
 export const baseURL = publicApiUrl()
 
-export const apiClient = axios.create({ baseURL })
+/**
+ * U09: the API writes what it sends the customer — the booking confirmation
+ * and cancellation emails — in the language of the UI. The server stores no
+ * language, so every request states it: `Accept-Language` is the UI locale,
+ * read as the request goes out (the switcher may change it between two calls).
+ * Imported from `i18n/locale`, not `@/lib/i18n`: that index carries the React
+ * hooks, and this module is in every page's graph.
+ */
+function withUiLocale<T extends AxiosInstance>(instance: T): T {
+  instance.interceptors.request.use((config) => {
+    config.headers.set('Accept-Language', getLocale())
+    return config
+  })
+  return instance
+}
+
+export const apiClient = withUiLocale(axios.create({ baseURL }))
 
 export function createAuthenticatedApi(accessToken: string | null | undefined) {
-  const instance = axios.create({ baseURL })
+  const instance = withUiLocale(axios.create({ baseURL }))
   if (accessToken) {
     instance.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`
   }

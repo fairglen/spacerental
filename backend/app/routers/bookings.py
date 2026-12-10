@@ -25,6 +25,7 @@ from app.booking_validity import (
 from app.config import settings
 from app.database import get_db
 from app.email import EmailGateway, get_email_gateway
+from app.i18n import request_locale
 from app.locks import LockGateway, attach_access_codes, get_lock_gateway
 from app.models.booking import PAID_AT_CHECKOUT, Booking, BookingStatus, PaymentMethod
 from app.models.organization import OrganizationMember
@@ -101,6 +102,7 @@ async def create_booking(
     gateway: PaymentGateway = Depends(get_payment_gateway),
     email_gateway: EmailGateway = Depends(get_email_gateway),
     lock_gateway: LockGateway = Depends(get_lock_gateway),
+    locale: str = Depends(request_locale),
 ):
     """Create a new booking. Checks for time overlap before inserting.
 
@@ -303,6 +305,8 @@ async def create_booking(
                 kind=CheckoutKind.booking,
                 reference_id=booking.id,
                 org_id=booking.org_id,
+                # The webhook sends the confirmation, in this language (U09).
+                locale=locale,
             )
         except PaymentProviderError as exc:
             # Nothing is committed: get_db rolls back on the raised exception,
@@ -355,6 +359,8 @@ async def create_booking(
                 room_name=room.name,
                 start_time=booking.start_time,
                 end_time=booking.end_time,
+                location=email.space_location(room.space),
+                locale=locale,
             ),
         )
 
@@ -376,6 +382,7 @@ async def cancel_booking(
     db: AsyncSession = Depends(get_db),
     email_gateway: EmailGateway = Depends(get_email_gateway),
     lock_gateway: LockGateway = Depends(get_lock_gateway),
+    locale: str = Depends(request_locale),
 ):
     """Cancel own booking if start_time is more than 24h in the future."""
     result = await db.execute(
@@ -397,7 +404,9 @@ async def cancel_booking(
         )
 
     validate_cancellation(booking, clock.utcnow())
-    await apply_cancellation(db, booking, user, background_tasks, email_gateway, lock_gateway)
+    await apply_cancellation(
+        db, booking, user, background_tasks, email_gateway, lock_gateway, locale=locale
+    )
 
 
 def _hold_lifetime() -> timedelta:
@@ -428,6 +437,7 @@ async def resume_checkout(
     db: AsyncSession = Depends(get_db),
     gateway: PaymentGateway = Depends(get_payment_gateway),
     lock_gateway: LockGateway = Depends(get_lock_gateway),
+    locale: str = Depends(request_locale),
 ):
     """Pay for an unpaid hold ("Pagar agora"), resuming or retrying it (C03).
 
@@ -562,6 +572,7 @@ async def resume_checkout(
             kind=CheckoutKind.booking,
             reference_id=booking.id,
             org_id=booking.org_id,
+            locale=locale,
         )
     except PaymentProviderError as exc:
         raise HTTPException(

@@ -1,0 +1,5 @@
+Este é um email de teste enviado a partir do painel de administração do FlowSpace.
+
+Este envio foi feito em modo de teste: o email ficou registado nesta máquina e não saiu para a Internet.
+
+Se recebeu esta mensagem na sua caixa de correio, o envio de emails está a funcionar.
