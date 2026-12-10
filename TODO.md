@@ -5104,7 +5104,7 @@ in their language; a success state; no new third-party service.
 
 ### U09 — Booking confirmation email redesign
 
-**Priority: P1. State: IN PROGRESS** — [PR #213](https://github.com/fairglen/spacerental/pull/213) open, checks green, awaiting the owner's review and merge. Branch: `feat/booking-email-redesign`.
+**Priority: P1. State: DONE** — [PR #213](https://github.com/fairglen/spacerental/pull/213) merged by the owner on 2026-12-10 as `46b0427`. Branch: `feat/booking-email-redesign`.
 Acceptance: heading and one line of confirmation first; Espaço, Sala, Data,
 Horário in a summary block; the address with a directions link; "Cancelar
 reserva" as a secondary action; the logo small (about 120 px) in the
