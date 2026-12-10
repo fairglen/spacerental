@@ -10,7 +10,7 @@ import { PackageBuyButton } from '@/components/packages/PackageBuyButton'
 import { spacesApi, packagesApi } from '@/lib/api'
 import { queryKeys } from '@/lib/queryKeys'
 import { formatCurrency } from '@/lib/utils'
-import { useT } from '@/lib/i18n'
+import { useLocale, useT } from '@/lib/i18n'
 import type { Package } from '@/types'
 
 type PlanCopy = {
@@ -76,12 +76,15 @@ function SkeletonCard() {
 /**
  * Every number on these cards comes from the API (C06): packages from
  * `GET /packages?org_id`, the hourly rate from the rooms of the first public
- * space. Only the wording is translated copy. Savings are computed from the
- * real rate and only shown when positive; "best value" is the lowest price
- * per hour rather than a marketing claim.
+ * space. Only the wording is translated copy. Each pack shows what one of its
+ * hours costs (price ÷ hours), next to the pay-as-you-go hour when the pack is
+ * the cheaper of the two (U06); "best value" is the lowest price per hour
+ * rather than a marketing claim. Amounts follow the visitor's language.
  */
 export function Pricing() {
   const t = useT()
+  const [locale] = useLocale()
+  const money = (amount: number) => formatCurrency(amount, locale)
 
   // Packages are org-scoped (§4) and this is a public landing page with no
   // org context of its own, so resolve the one seeded org through the public
@@ -122,8 +125,8 @@ export function Pricing() {
   const ratesDiffer = rates.length > 1 && Math.max(...rates) !== hourlyRate
 
   const isLoading = spaceQuery.isLoading || packagesQuery.isLoading || (!!spaceId && roomsQuery.isLoading)
-  // The rooms request is the source of the hourly rate and of every saving,
-  // so its failure is a pricing failure too.
+  // The rooms request is the source of the hourly rate and of every
+  // comparison with it, so its failure is a pricing failure too.
   const packagesFailed = spaceQuery.isError || packagesQuery.isError || roomsQuery.isError
   const packages: Package[] = [...(packagesQuery.data ?? [])].sort((a, b) => a.hours - b.hours)
   const bestValueId =
@@ -131,9 +134,14 @@ export function Pricing() {
       ? packages.reduce((best, p) => (p.price / p.hours < best.price / best.hours ? p : best)).id
       : null
 
+  // The pay-as-you-go hour as it is shown: "desde" in front when the rooms
+  // do not all cost the same, and the lowest of them is the one quoted.
+  const paygPrice =
+    hourlyRate === null ? null : ratesDiffer ? `${t('pricing.hourly_plan_from')} ${money(hourlyRate)}` : money(hourlyRate)
+
   const hourlyPlan: PlanCopy = {
     name: t('pricing.hourly_plan_name'),
-    price: hourlyRate === null ? t('pricing.hourly_plan_price_unknown') : formatCurrency(hourlyRate),
+    price: paygPrice ?? t('pricing.hourly_plan_price_unknown'),
     unit: hourlyRate === null ? '' : t('pricing.hourly_plan_unit'),
     desc: t('pricing.hourly_plan_desc'),
     features: [
@@ -143,20 +151,27 @@ export function Pricing() {
     ],
     highlighted: false,
   }
-  if (hourlyRate !== null && ratesDiffer) {
-    hourlyPlan.price = `${t('pricing.hourly_plan_from')} ${hourlyPlan.price}`
-  }
 
   const packagePlan = (pkg: Package): PlanCopy => {
-    const savings = hourlyRate === null ? 0 : pkg.hours * hourlyRate - pkg.price
     const features = [
       t('pricing.pack_prepaid_feature', { hours: pkg.hours }),
       t('pricing.pack_validity', { days: pkg.validity_days }),
     ]
-    if (savings > 0) features.push(t('pricing.pack_savings', { amount: formatCurrency(savings) }))
+    if (pkg.hours > 0) {
+      const perHour = pkg.price / pkg.hours
+      // Compared to the cent, as displayed: a pack whose hour rounds to the
+      // pay-as-you-go price is not "cheaper", and one that costs the same or
+      // more per hour — or whose rate is unknown — shows its own price only.
+      const cheaper = hourlyRate !== null && Math.round(perHour * 100) < Math.round(hourlyRate * 100)
+      features.push(
+        cheaper && paygPrice !== null
+          ? t('pricing.pack_per_hour_vs_payg', { price: money(perHour), payg: paygPrice })
+          : t('pricing.pack_per_hour', { price: money(perHour) }),
+      )
+    }
     return {
       name: pkg.name,
-      price: formatCurrency(pkg.price),
+      price: money(pkg.price),
       unit: t('pricing.pack_hours_unit', { hours: pkg.hours }),
       desc: t('pricing.pack_validity', { days: pkg.validity_days }),
       features,

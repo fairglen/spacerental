@@ -2,8 +2,8 @@
 tag set and one capacity for every room, no air-conditioning or
 soundproofing claim.
 
-Revision ID: 0023_venue_copy_room_details
-Revises: 0022_lock_events
+Revision ID: 0025_venue_copy_room_details
+Revises: 0024_payg_hourly_rate
 Create Date: 2026-12-08
 
 Schema, expand-only (CLAUDE.md §6.5): `spaces.description_en`, nullable — the
@@ -35,8 +35,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 
-revision = "0023_venue_copy_room_details"
-down_revision = "0022_lock_events"
+revision = "0025_venue_copy_room_details"
+down_revision = "0024_payg_hourly_rate"
 branch_labels = None
 depends_on = None
 
@@ -141,7 +141,7 @@ def apply_venue_copy(connection) -> list[str]:
 
     def say(line: str) -> None:
         lines.append(line)
-        print(f"0023: {line}")
+        print(f"0025: {line}")
 
     space_rows = connection.execute(
         sa.select(spaces).order_by(spaces.c.created_at, spaces.c.id)

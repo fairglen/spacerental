@@ -149,6 +149,32 @@ class TestFirstRun:
         admin = await db_session.scalar(select(User).where(User.email == "x@example.com"))
         assert admin.name == "X"
 
+    async def test_rooms_at_one_price_make_it_the_organisations_avulso_price(self, db_session):
+        """U05: one price, edited from then on in one place."""
+        options = BootstrapOptions(
+            name="Casa",
+            slug="casa",
+            admin_email="x@example.com",
+            rooms=(RoomSpec("Sala A", Decimal("11.00")), RoomSpec("Sala B", Decimal("11.00"))),
+        )
+        result = await bootstrap.bootstrap(db_session, options)
+        await db_session.commit()
+        org = await db_session.scalar(select(Organization).where(Organization.slug == "casa"))
+        assert org.payg_hourly_rate == Decimal("11.00")
+        assert any("Avulso price: 11.00 €/h" in m for m in result.messages)
+
+    async def test_rooms_at_different_prices_leave_it_unset_and_say_so(self, db_session):
+        """The site's three rooms cost 12, 15 and 18: no single price is
+        theirs, so each keeps its own until an admin sets one."""
+        assert len({spec.hourly_rate for spec in DEFAULT_ROOMS}) > 1
+        result = await bootstrap.bootstrap(db_session, OPTIONS)
+        await db_session.commit()
+        org = await db_session.scalar(select(Organization).where(Organization.slug == "flowspace"))
+        assert org.payg_hourly_rate is None
+        assert any("Avulso price: not set" in m for m in result.messages)
+        rooms = (await db_session.execute(select(Room).where(Room.org_id == org.id))).scalars()
+        assert {r.effective_hourly_rate for r in rooms} == {s.hourly_rate for s in DEFAULT_ROOMS}
+
     async def test_an_existing_user_keeps_their_password_and_gets_no_link(self, db_session):
         db_session.add(
             User(email="admin@example.com", name="Já existe", password_hash=hash_password("x" * 12))

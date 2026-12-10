@@ -174,11 +174,29 @@ async def bootstrap(session: AsyncSession, options: BootstrapOptions) -> Bootstr
         )
 
     result = BootstrapResult(created=True)
-    org = Organization(name=options.name, slug=options.slug, plan=OrgPlan.starter, settings={})
+    # U05: rooms that all cost the same make that the organisation's avulso
+    # price, edited from then on in one place (Admin → Pacotes). Rooms given
+    # different prices leave it unset: each keeps its own until an admin
+    # sets one price for all.
+    rates = {spec.hourly_rate for spec in options.rooms}
+    payg_hourly_rate = rates.pop() if len(rates) == 1 else None
+    org = Organization(
+        name=options.name,
+        slug=options.slug,
+        plan=OrgPlan.starter,
+        settings={},
+        payg_hourly_rate=payg_hourly_rate,
+    )
     session.add(org)
     await session.flush()
     result.org_id = org.id
     result.messages.append(f"Created organisation: {org.name} [{org.slug}] ({org.id})")
+    result.messages.append(
+        f"Avulso price: {payg_hourly_rate} €/h for every room"
+        if payg_hourly_rate is not None
+        else "Avulso price: not set — the rooms have different prices; "
+        "set one in Admin → Pacotes when they should share it"
+    )
 
     space = Space(
         org_id=org.id,

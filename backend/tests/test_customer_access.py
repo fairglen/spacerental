@@ -76,6 +76,15 @@ class TestEncryption:
     def test_the_clear_pin_is_not_in_the_token(self):
         assert "345678" not in encrypt_pin("345678")
 
+    def test_a_standard_base64_key_is_accepted(self, monkeypatch):
+        # The runbook's `openssl rand -base64 32` writes `+` and `/`, and a
+        # production key was made that way. cryptography 51 rejects such a
+        # key at import, which took the backend down on a deploy
+        # (2026-12-08); this fails when the pin in requirements.txt moves
+        # before the key is re-encoded.
+        monkeypatch.setattr(settings, "ACCESS_PIN_KEY", "ab+/" + "A" * 39 + "=")
+        assert decrypt_pin(encrypt_pin("345678")) == "345678"
+
 
 class TestCustomerRef:
     def test_is_short_prefixed_and_not_the_name(self):

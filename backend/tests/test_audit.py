@@ -535,6 +535,10 @@ SCENARIOS: dict[tuple[str, str], Scenario] = {
     ("PUT", f"{API}/admin/organization"): Scenario(
         _json("PUT", lambda w: f"{API}/admin/organization", {"name": "Org A renamed"})
     ),
+    # U05: the avulso hourly price, audited on the organisation.
+    ("PUT", f"{API}/admin/pricing"): Scenario(
+        _json("PUT", lambda w: f"{API}/admin/pricing", {"hourly_rate": "13.50"})
+    ),
     ("POST", f"{API}/admin/rooms/{{room_id}}/availability"): Scenario(
         _json(
             "POST",

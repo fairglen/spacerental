@@ -1,8 +1,18 @@
+import decimal
 import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -24,6 +34,11 @@ class MemberRole(StrEnum):
 
 class Organization(Base):
     __tablename__ = "organizations"
+    # The API refuses a zero or negative price too (schemas/pricing.py); the
+    # constraint covers the writers that never pass through it.
+    __table_args__ = (
+        CheckConstraint("payg_hourly_rate > 0", name="ck_organizations_payg_hourly_rate_positive"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -39,6 +54,13 @@ class Organization(Base):
         server_default="starter",
     )
     settings: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    # U05: what one pay-as-you-go ("avulso") hour costs, the same in every
+    # room of the organisation — the one price an admin edits next to the
+    # packs. NULL = not set: each room charges its own `rooms.hourly_rate`,
+    # which is how an organisation whose rooms had different prices stays
+    # until an admin sets this (migration 0024 seeds it where they agreed).
+    # Read it through `Room.effective_hourly_rate`, never on its own.
+    payg_hourly_rate: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -25,6 +25,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PhotoManager } from '@/components/admin/PhotoManager'
+import { pricingQueryKey } from '@/lib/admin/paygPrice'
 import { roomInUseOf } from '@/components/admin/RoomActiveDialog'
 import { formatCurrency } from '@/lib/utils'
 import { DAYS, rowsFromRules, rulesFromRows, type DayRow, type Window } from '@/lib/admin/openingHoursEditor'
@@ -80,6 +81,11 @@ function RoomDetail({ roomId }: { roomId: string }) {
     retry: false,
   })
   useEffect(() => { if (asSpace) router.replace(`/admin/spaces/${roomId}`) }, [asSpace, roomId, router])
+  // U05: with an avulso price the room has no price of its own to edit —
+  // the field shows the organisation's and "Pacotes" is where it changes.
+  // Until the answer is in, the field stays read-only rather than guess.
+  const { data: pricing } = useQuery({ queryKey: pricingQueryKey(currentOrgId), queryFn: () => adminApi.getPricing(api), enabled })
+  const ownPrice = pricing !== undefined && pricing.hourly_rate === null
 
   const form = useForm<FormInput, unknown, FormValues>({ resolver: zodResolver(schema) })
   useEffect(() => { if (data) form.reset(toForm(data.room)) }, [data, form])
@@ -140,7 +146,7 @@ function RoomDetail({ roomId }: { roomId: string }) {
           // Blank clears a stored value: the API takes an explicit null.
           description: values.description.trim() || null,
           capacity: values.capacity,
-          hourly_rate: values.hourly_rate,
+          ...(ownPrice ? { hourly_rate: values.hourly_rate } : {}),
           color: values.color,
           amenities: values.amenities.split(',').map((s) => s.trim()).filter(Boolean),
         } as Partial<Room>, api)}
@@ -148,7 +154,14 @@ function RoomDetail({ roomId }: { roomId: string }) {
       >
         <FormSection title="Detalhes" description="O que os clientes veem ao reservar.">
           <FormField id="name" label="Nome" error={form.formState.errors.name?.message}><Input id="name" {...form.register('name')} /></FormField>
-          <FormField id="hourly_rate" label="€/hora" error={form.formState.errors.hourly_rate?.message}><Input id="hourly_rate" type="number" step="0.01" {...form.register('hourly_rate')} /></FormField>
+          <FormField id="hourly_rate" label="€/hora" error={form.formState.errors.hourly_rate?.message}>
+            <Input id="hourly_rate" type="number" step="0.01" {...form.register('hourly_rate')} readOnly={!ownPrice} aria-describedby={ownPrice ? undefined : 'hourly_rate-org'} className={ownPrice ? undefined : 'bg-[#F8FAF9] text-muted-foreground'} />
+            {pricing && !ownPrice && (
+              <p id="hourly_rate-org" className="mt-1 text-xs text-muted-foreground">
+                É o preço avulso, igual em todas as salas. Altera-se em <Link href="/admin/packages" className="underline">Pacotes</Link>.
+              </p>
+            )}
+          </FormField>
           <FormField id="capacity" label="Lotação" error={form.formState.errors.capacity?.message}><Input id="capacity" type="number" {...form.register('capacity')} /></FormField>
           <FormField id="color" label="Cor no calendário"><Input id="color" type="color" className="h-10 w-20 p-1" {...form.register('color')} /></FormField>
           <FormField id="amenities" label="Comodidades" hint="Separadas por vírgulas." full><Input id="amenities" {...form.register('amenities')} /></FormField>

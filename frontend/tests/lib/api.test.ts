@@ -206,6 +206,34 @@ describe('all wrapped responses', () => {
     expect(typeof result.price).toBe('number')
   })
 
+  // U05: the avulso hourly price, wrapped as { pricing }.
+  it('adminApi.getPricing unwraps the pricing and turns the decimal strings into numbers', async () => {
+    const mockApi = {
+      get: vi.fn().mockResolvedValue({ data: { pricing: { hourly_rate: '15.00', currency: 'EUR', room_rates: ['15.00'] } } }),
+    } as any
+    const result = await adminApi.getPricing(mockApi)
+    expect(mockApi.get).toHaveBeenCalledWith('/admin/pricing')
+    expect(result).toEqual({ hourly_rate: 15, currency: 'EUR', room_rates: [15] })
+  })
+
+  it('adminApi.getPricing keeps "no single price" as null, never 0, with the rooms\' own rates', async () => {
+    const mockApi = {
+      get: vi.fn().mockResolvedValue({ data: { pricing: { hourly_rate: null, currency: 'EUR', room_rates: ['12.00', '15.00', '18.00'] } } }),
+    } as any
+    const result = await adminApi.getPricing(mockApi)
+    expect(result.hourly_rate).toBeNull()
+    expect(result.room_rates).toEqual([12, 15, 18])
+  })
+
+  it('adminApi.updatePricing sends the amount as a decimal string and unwraps the answer', async () => {
+    const mockApi = {
+      put: vi.fn().mockResolvedValue({ data: { pricing: { hourly_rate: '12.50', currency: 'EUR', room_rates: ['12.50'] } } }),
+    } as any
+    const result = await adminApi.updatePricing('12.50', mockApi)
+    expect(mockApi.put).toHaveBeenCalledWith('/admin/pricing', { hourly_rate: '12.50' })
+    expect(result).toEqual({ hourly_rate: 12.5, currency: 'EUR', room_rates: [12.5] })
+  })
+
   it('adminApi.getAvailability extracts rules array', async () => {
     const mockApi = {
       get: vi.fn().mockResolvedValue({ data: { rules: [{ id: 'r1', day_of_week: 0 }] } }),
@@ -392,6 +420,23 @@ describe('decimal field normalization', () => {
     expect(result[0].duration_hours).toBe(2.5)
     expect(typeof result[0].total_amount).toBe('number')
     expect(typeof result[0].duration_hours).toBe('number')
+  })
+
+  // U05: the price the booking was made at; null (an older row) is not 0.
+  it('bookingsApi.listMine coerces the booking\'s own hourly_rate and keeps null and absence as they are', async () => {
+    const mockApi = {
+      get: vi.fn().mockResolvedValue({
+        data: { bookings: [
+          { id: 'b1', total_amount: '22.00', duration_hours: '2', hourly_rate: '11.00' },
+          { id: 'b2', total_amount: '22.00', duration_hours: '2', hourly_rate: null },
+          { id: 'b3', total_amount: '22.00', duration_hours: '2' },
+        ] },
+      }),
+    } as any
+    const result = await bookingsApi.listMine(mockApi)
+    expect(result[0].hourly_rate).toBe(11)
+    expect(result[1].hourly_rate).toBeNull()
+    expect(result[2]).not.toHaveProperty('hourly_rate')
   })
 
   it('bookingsApi.create coerces decimals on returned booking', async () => {
@@ -705,6 +750,21 @@ describe('supportApi (C17)', () => {
 })
 
 // C19: the operator inbox, paginated like the admin bookings list.
+describe('supportApi.createVisit (U08)', () => {
+  it('posts the visit request to the help form\'s endpoint family and unwraps the receipt', async () => {
+    const receipt = { id: 'r-1', reference: '3F9A12BC', status: 'new', created_at: '2026-12-08T10:00:00Z' }
+    const mockApi = { post: vi.fn().mockResolvedValue({ data: { request: receipt } }) } as any
+    const body = {
+      name: 'Ana Silva', email: 'ana@example.com', phone: '+351 912 345 678', profession: 'Psicóloga',
+      preferred_days: ['monday' as const], preferred_times: ['morning' as const], message: '', consent: true as const,
+      locale: 'pt' as const, context: {}, website: '',
+    }
+    // The bare receipt, not `{ request }`: the page reads `.reference` off it.
+    expect(await supportApi.createVisit(body, mockApi)).toEqual(receipt)
+    expect(mockApi.post).toHaveBeenCalledWith('/support/visit-requests', body)
+  })
+})
+
 describe('adminApi support inbox (C19)', () => {
   it('getSupportRequests merges the org param, passes filters and returns the page', async () => {
     const mockApi = {

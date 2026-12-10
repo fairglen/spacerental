@@ -176,6 +176,16 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/pricing",
+    "operation_id": "admin_get_pricing_api_v1_admin_pricing_get"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/pricing",
+    "operation_id": "admin_update_pricing_api_v1_admin_pricing_put"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/purchases",
     "operation_id": "admin_list_purchases_api_v1_admin_purchases_get"
   },
@@ -583,6 +593,11 @@
     "method": "POST",
     "path": "/api/v1/support/requests",
     "operation_id": "create_support_request_api_v1_support_requests_post"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/support/visit-requests",
+    "operation_id": "create_visit_request_api_v1_support_visit_requests_post"
   },
   {
     "method": "POST",

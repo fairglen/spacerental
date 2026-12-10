@@ -1,6 +1,6 @@
 """U04: the venue's copy and room details.
 
-Two things are proven here: what migration 0023 does to the rows that already
+Two things are proven here: what migration 0025 does to the rows that already
 exist (and to whose rows), and that a space's English description travels
 through the admin and public API.
 """
@@ -23,7 +23,7 @@ from sqlalchemy import select
 
 API = "/api/v1"
 MIGRATION = (
-    Path(__file__).parent.parent / "alembic" / "versions" / "0023_venue_copy_room_details.py"
+    Path(__file__).parent.parent / "alembic" / "versions" / "0025_venue_copy_room_details.py"
 )
 # What production's space says today: the bootstrap's text, shortened by hand.
 PRODUCTION_DESCRIPTION = (
@@ -39,7 +39,7 @@ BOOTSTRAP_ROOMS = {
 
 
 def migration():
-    spec = importlib.util.spec_from_file_location("migration_0023", MIGRATION)
+    spec = importlib.util.spec_from_file_location("migration_0025", MIGRATION)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -100,7 +100,7 @@ async def _run(db_session) -> list[str]:
 
 
 @pytest.mark.asyncio
-class TestMigration0023:
+class TestMigration0025:
     async def test_the_production_venue_gets_the_new_copy_tags_and_capacity(self, db_session):
         space = await _production_like_venue(db_session)
         price_before = Decimal("12.00")

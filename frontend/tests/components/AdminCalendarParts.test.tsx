@@ -67,8 +67,8 @@ describe('BookingSheet — what it shows', () => {
     const summary = screen.getByText('Ver os 2 packs')
     expect(summary.closest('details')).not.toHaveAttribute('open')
     fireEvent.click(summary)
-    expect(screen.getByText('2h · Pack 10h · expira 3 out')).toBeVisible()
-    expect(screen.getByText('3h · Pack 20h · expira 21 nov')).toBeVisible()
+    expect(screen.getByText('2h · Pack 10h · expira 3 out 2026')).toBeVisible()
+    expect(screen.getByText('3h · Pack 20h · expira 21 nov 2026')).toBeVisible()
   })
 
   it('shows the pack share of a mixed booking and "Pago no local" for a manual one', () => {

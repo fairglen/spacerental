@@ -3,7 +3,7 @@ from datetime import datetime, time
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.media import public_url
 from app.schemas.bounds import (
@@ -110,6 +110,13 @@ class OpeningHoursOut(BaseModel):
     close_time: time
 
 
+# U05: the price a room payload carries is the one a booking is charged at —
+# `Room.effective_hourly_rate` (the organisation's avulso price when it has
+# one, the room's own otherwise). The name on the wire stays `hourly_rate`;
+# a plain dict (a test, a snapshot read back) is still accepted by that name.
+_EFFECTIVE_RATE = AliasChoices("effective_hourly_rate", "hourly_rate")
+
+
 class RoomOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -119,7 +126,7 @@ class RoomOut(BaseModel):
     name: str
     description: str | None
     capacity: int
-    hourly_rate: Decimal
+    hourly_rate: Decimal = Field(validation_alias=_EFFECTIVE_RATE)
     images: list[str]
     photos: list[PhotoOut] = []
     amenities: list[str]
@@ -149,14 +156,16 @@ class RoomSummary(BaseModel):
     id: uuid.UUID
     space_id: uuid.UUID
     name: str
-    hourly_rate: Decimal
+    hourly_rate: Decimal = Field(validation_alias=_EFFECTIVE_RATE)
 
 
 class RoomCreate(BaseModel):
     name: Name
     description: Description | None = None
     capacity: Capacity = 1
-    hourly_rate: Money
+    # U05: required only while the organisation has no avulso price; once it
+    # has one the room takes it, and a different value here is refused.
+    hourly_rate: Money | None = None
     color: Color = "#6366f1"
     amenities: Tags = []
     images: ImageUrls = []

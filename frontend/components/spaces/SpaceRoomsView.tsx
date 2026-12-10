@@ -7,6 +7,8 @@ import { spacesApi } from '@/lib/api'
 import { queryKeys } from '@/lib/queryKeys'
 import { availabilityQueryKey, availabilitySpan } from '@/lib/availabilitySpan'
 import { useCalendarView } from '@/lib/hooks/useCalendarView'
+import { useHashAnchor } from '@/lib/hooks/useHashAnchor'
+import { ROOMS_ANCHOR } from '@/lib/navigation'
 import { RoomCard } from '@/components/spaces/RoomCard'
 import { WhereWeAre } from '@/components/spaces/WhereWeAre'
 import { PhotoMosaic } from '@/components/spaces/PhotoMosaic'
@@ -159,6 +161,11 @@ export function SpaceRoomsView({ spaceId }: { spaceId: string }) {
     calendarSectionRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
     calendarHeadingRef.current?.focus({ preventScroll: true })
   }, [calendarRoom])
+  // U07: "Salas" in the menu is `/spaces#salas`. The heading it names only
+  // exists once the rooms have loaded, after the browser and the router have
+  // done their one hash scroll — so the page lands on it itself. Not with
+  // `?room=`: that link is about one room's calendar, further down.
+  useHashAnchor(ROOMS_ANCHOR, !isLoading && !requestedRoomId)
   const handleSlotSelect = (start: Date, end: Date) => {
     setSelectedRoom(calendarRoom)
     setBookingStart(start)
@@ -188,7 +195,11 @@ export function SpaceRoomsView({ spaceId }: { spaceId: string }) {
         </div>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
           {paymentNotice && <PaymentNotice outcome={paymentNotice} context="booking" onClose={() => setPaymentNotice(null)} />}
-          <h2 className="text-xl font-semibold text-foreground mb-6">{t('spaceCards.rooms_title')}</h2>
+          {/* scroll-mt-20: 64px of sticky bar and a little air (U07). Focusable
+              so that arriving on the hash also moves the reading position and
+              the next Tab; no ring — on a direct load the browser would draw
+              it for everyone, and a heading is not a control. */}
+          <h2 id={ROOMS_ANCHOR} tabIndex={-1} className="text-xl font-semibold text-foreground mb-6 scroll-mt-20 outline-hidden">{t('spaceCards.rooms_title')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
             {rooms.filter((r) => r.is_active).map((room) => (
               <RoomCard key={room.id} room={room} onBook={handleBook} selected={calendarRoom?.id === room.id} />

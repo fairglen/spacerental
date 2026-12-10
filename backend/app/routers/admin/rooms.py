@@ -19,6 +19,7 @@ from app.booking_validity import (
 from app.database import get_db
 from app.media import MediaStorage, get_media_storage
 from app.models.booking import Booking
+from app.models.organization import Organization
 from app.models.room_block import RoomBlock
 from app.models.space import AvailabilityRule, Room, Space
 from app.models.user import User
@@ -42,6 +43,17 @@ router = APIRouter(tags=["admin"])
 
 # ─── Rooms ────────────────────────────────────────────────────────────────────
 
+# U05: once the organisation has an avulso price it is the price of every
+# room, edited in one place (PUT /admin/pricing). A room cannot carry another.
+_ORG_PRICE_DETAIL = (
+    "The hourly price is set for the whole organisation (PUT /admin/pricing); "
+    "a room cannot have its own"
+)
+
+
+async def _org_price(db: AsyncSession, org_id: uuid.UUID):
+    return await db.scalar(select(Organization.payg_hourly_rate).where(Organization.id == org_id))
+
 
 @router.post("/spaces/{space_id}/rooms", status_code=status.HTTP_201_CREATED)
 async def admin_create_room(
@@ -56,13 +68,28 @@ async def admin_create_room(
     if space is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Space not found")
 
+    # U05: a new room takes the organisation's price. Only an organisation
+    # that has none yet (rooms priced one by one) names the room's own.
+    org_price = await _org_price(db, org_id)
+    if org_price is not None:
+        if body.hourly_rate is not None and body.hourly_rate != org_price:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_ORG_PRICE_DETAIL)
+        hourly_rate = org_price
+    elif body.hourly_rate is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="hourly_rate is required while the organisation has no avulso price",
+        )
+    else:
+        hourly_rate = body.hourly_rate
+
     room = Room(
         space_id=space_id,
         org_id=org_id,
         name=body.name,
         description=body.description,
         capacity=body.capacity,
-        hourly_rate=body.hourly_rate,
+        hourly_rate=hourly_rate,
         color=body.color,
         amenities=body.amenities,
         images=body.images,
@@ -149,7 +176,7 @@ async def admin_duplicate_room(
         name=f"{source.name} (cópia)",
         description=source.description,
         capacity=source.capacity,
-        hourly_rate=source.hourly_rate,
+        hourly_rate=source.effective_hourly_rate,
         color=source.color,
         amenities=list(source.amenities),
         images=[],
@@ -197,6 +224,10 @@ async def admin_update_room(
     before = audit.snapshot(room)
 
     changes = body.model_dump(exclude_unset=True)
+    if changes.get("hourly_rate") is not None:
+        org_price = await _org_price(db, org_id)
+        if org_price is not None and changes["hourly_rate"] != org_price:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_ORG_PRICE_DETAIL)
     if room.is_active and changes.get("is_active") is False:
         # A07: a room with bookings still holding future slots cannot go
         # inactive — the operator moves or cancels them first. The 409 lists

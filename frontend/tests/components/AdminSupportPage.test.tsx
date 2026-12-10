@@ -104,6 +104,34 @@ describe('/admin/support (C19)', () => {
     await waitFor(() => expect(vi.mocked(adminApi.getSupportRequests).mock.calls.at(-1)?.[0]).toMatchObject({ status: 'new' }))
   })
 
+  it('names a visit request for what it is, not "Outro" (U08)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(adminApi.getSupportRequests).mockResolvedValue({
+      requests: [
+        row('44444444-dddd', {
+          category: 'other', user_id: null, message: 'Pedido de visita\n\nNome: Ana Silva\nTelefone: 912 345 678',
+          context: {
+            page_url: 'http://localhost:3000/agendar-visita', kind: 'visit',
+            visit: { name: 'Ana Silva', phone: '912 345 678', profession: 'Psicóloga', preferred_days: ['monday'], preferred_times: ['morning'], message: '', locale: 'pt', consent_at: '2026-12-08T10:00:00Z' },
+          },
+        }),
+        row('55555555-eeee', { category: 'other' }),
+      ],
+      total: 2, page: 1, page_size: 20,
+    })
+    renderPage()
+    const rows = await screen.findAllByRole('row')
+    expect(within(rows[1]).getByText('Visita')).toBeVisible()
+    expect(within(rows[1]).queryByText('Outro')).toBeNull()
+    // A plain "other" request keeps its label.
+    expect(within(rows[2]).getByText('Outro')).toBeVisible()
+
+    await user.click(within(rows[1]).getByRole('button', { name: /Ver pedido/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading')).toHaveTextContent('Pedido #44444444 — Visita')
+    expect(within(dialog).getByRole('link', { name: /Responder por email/ }).getAttribute('href')).toContain(encodeURIComponent('Re: [Visita] Visita — #44444444'))
+  })
+
   it('says so when the inbox is empty', async () => {
     vi.mocked(adminApi.getSupportRequests).mockResolvedValue({ requests: [], total: 0, page: 1, page_size: 20 })
     renderPage()

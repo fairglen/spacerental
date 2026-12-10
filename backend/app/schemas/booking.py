@@ -32,6 +32,9 @@ class BookingOut(BaseModel):
     # For `hourly` and `mixed`, the money charged; for `package`, the slot's
     # value (no charge — the pack was paid for earlier).
     total_amount: Decimal
+    # U05: the price of one hour when the booking was made — what a
+    # cancellation credit is computed with, whatever the price is today.
+    hourly_rate: Decimal | None = None
     # Hours of this booking paid with prepaid pack hours (C13): 0 for
     # `hourly`, the whole duration for `package`, in between for `mixed`.
     package_hours_used: Decimal = Decimal(0)
@@ -152,11 +155,21 @@ OMIT_WHEN_NULL = ("notes", "hold_expires_at", "recurrence_rule_id", "user", "adm
 
 def list_row(model: BookingOut) -> dict:
     """A booking as one row of a list (P2.2): the JSON shape, minus the null
-    optionals in OMIT_WHEN_NULL."""
+    optionals in OMIT_WHEN_NULL — and minus `hourly_rate` unless it says
+    something the row's room does not (U05)."""
     data = model.model_dump(mode="json")
     for key in OMIT_WHEN_NULL:
         if data.get(key) is None:
             data.pop(key, None)
+    # U05: a row names its own price only when it is not the room's current
+    # one, i.e. the booking was made before a price change. Otherwise the
+    # room summary already carries the number, and 22 bytes on every row is
+    # what P2.2 took out. Clients read `booking.hourly_rate ??
+    # booking.room.hourly_rate`; the single-booking routes always send it.
+    own = data.get("hourly_rate")
+    current = (data.get("room") or {}).get("hourly_rate")
+    if own is None or (current is not None and Decimal(own) == Decimal(current)):
+        data.pop("hourly_rate", None)
     return data
 
 

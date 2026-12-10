@@ -7,6 +7,7 @@ import { useCrud } from '@/components/admin/crud/useCrud'
 import { useListState } from '@/components/admin/crud/useListState'
 import { EntityList, type Column } from '@/components/admin/crud/EntityList'
 import { PageHeader } from '@/components/admin/crud/PageHeader'
+import { PaygPriceCard } from '@/components/admin/PaygPriceCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatCurrency } from '@/lib/utils'
@@ -14,7 +15,8 @@ import type { Package } from '@/types'
 
 const FILTERS = ['active'] as const
 
-/** Pacotes (G06): the packs on sale, each opening its page. */
+/** Pacotes (G06): the packs on sale, each opening its page — and, above
+ * them, the price of an hour bought without one (U05). */
 export default function AdminPackagesPage() {
   const { api, enabled, currentOrgId } = useCrud('packages')
   const { state, set } = useListState(FILTERS, { sort: 'hours' })
@@ -39,7 +41,8 @@ export default function AdminPackagesPage() {
   ]
   return (
     <div className="p-8">
-      <PageHeader title="Pacotes" description="Os packs de horas à venda." actions={<Button asChild className="gap-2"><Link href="/admin/packages/new"><Plus className="h-4 w-4" /> Novo pack</Link></Button>} />
+      <PageHeader title="Pacotes" description="O preço da hora avulsa e os packs de horas à venda." actions={<Button asChild className="gap-2"><Link href="/admin/packages/new"><Plus className="h-4 w-4" /> Novo pack</Link></Button>} />
+      <PaygPriceCard api={api} enabled={enabled} orgId={currentOrgId} />
       <EntityList<Package>
         caption="Packs"
         columns={columns}

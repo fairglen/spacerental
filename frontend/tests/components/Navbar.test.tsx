@@ -74,6 +74,14 @@ describe('Navbar component i18n refactor (9.1)', () => {
     expect(screen.getByText('Preços')).toBeInTheDocument()
   })
 
+  it('does not carry "Agendar visita": the hero, "Como Funciona" and the footer lead there (U08)', () => {
+    render(<Navbar />)
+    expect(screen.queryByRole('link', { name: /Agendar visita|Book a visit/ })).not.toBeInTheDocument()
+    for (const link of screen.getAllByRole('link')) {
+      expect(link.getAttribute('href')).not.toMatch(/agendar-visita|book-a-visit/)
+    }
+  })
+
   it('offers sign-in and booking links to unauthenticated users', () => {
     render(<Navbar />)
 

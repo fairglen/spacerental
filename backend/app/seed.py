@@ -63,6 +63,8 @@ async def require_migrated_schema() -> None:
 # address line uses.
 # The pilot location's clock (R01): every room's opening hours are read on it.
 DEMO_SPACE_TIMEZONE = "Europe/Lisbon"
+# U05: the demo organisation's avulso price — one price, every room.
+DEMO_HOURLY_RATE = Decimal("11.00")
 
 DEMO_SPACE_LOCATION = {
     "address": "R. 12 de Julho de 1997 5, Loja 1",
@@ -223,10 +225,11 @@ async def seed_demo_data(session: AsyncSession) -> None:
             slug="demo-space",
             plan=OrgPlan.starter,
             settings={},
+            payg_hourly_rate=DEMO_HOURLY_RATE,
         )
         session.add(org)
         await session.flush()
-        print(f"Created org: {org.name} ({org.id})")
+        print(f"Created org: {org.name} ({org.id}), avulso price {DEMO_HOURLY_RATE} €/h")
     else:
         print(f"Org already exists: {org.name} ({org.id})")
 
@@ -299,9 +302,9 @@ async def seed_demo_data(session: AsyncSession) -> None:
 
     # ── Rooms ─────────────────────────────────────────────────────────────
     rooms_data = [
-        {"name": "Sala Calma", "hourly_rate": Decimal("11.00"), "color": "#A8D5BA"},
-        {"name": "Sala Brisa", "hourly_rate": Decimal("11.00"), "color": "#B8D4E8"},
-        {"name": "Sala Névoa", "hourly_rate": Decimal("11.00"), "color": "#D4C5E2"},
+        {"name": "Sala Calma", "hourly_rate": DEMO_HOURLY_RATE, "color": "#A8D5BA"},
+        {"name": "Sala Brisa", "hourly_rate": DEMO_HOURLY_RATE, "color": "#B8D4E8"},
+        {"name": "Sala Névoa", "hourly_rate": DEMO_HOURLY_RATE, "color": "#D4C5E2"},
     ]
 
     created_rooms: list[Room] = []

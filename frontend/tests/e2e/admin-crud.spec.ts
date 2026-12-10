@@ -77,7 +77,10 @@ test('room: create → duplicate → edit hours → block an hour → deactivate
   await page.getByRole('button', { name: 'Nova sala' }).click()
   const form = page.getByRole('form', { name: 'Nova sala' })
   await form.getByLabel('Nome').fill(name)
-  await form.getByLabel('€/hora').fill('12')
+  // U05: the seeded organisation has one avulso price; a new room takes it
+  // and the form states it instead of asking for one.
+  await expect(form.getByTestId('new-room-price')).toContainText(/\d+,\d{2}\s€/)
+  await expect(form.getByLabel('€/hora')).toHaveCount(0)
   await form.getByRole('button', { name: 'Criar sala' }).click()
   const card = page.getByTestId('admin-room-card').filter({ hasText: name })
   await expect(card).toBeVisible({ timeout: 10000 })

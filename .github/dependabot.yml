@@ -46,6 +46,11 @@ updates:
     groups:
       pip-minor-and-patch:
         update-types: ["minor", "patch"]
+    # Held below 51 until production's ACCESS_PIN_KEY is url-safe
+    # (backend/requirements.txt); CI runs the stub key and would stay green.
+    ignore:
+      - dependency-name: cryptography
+        versions: [">=51"]
 
   # The AWS provider in both Terraform modules (E04); a bump is planned on
   # its PR by infra.yml once INFRA_ENABLED is set.

@@ -41,6 +41,8 @@ export type Room = {
   name: string
   description: string | null
   capacity: number
+  // What an hour in this room costs now (U05): the organisation's avulso
+  // price when it has one, the room's own rate otherwise. The API decides.
   hourly_rate: number
   images: string[]
   // In display order; the first is the cover.
@@ -52,6 +54,16 @@ export type Room = {
   availability_rules?: OpeningWindow[]
 }
 
+// U05: the organisation's avulso (pay-as-you-go) price of one hour, edited
+// in Admin → Pacotes. `hourly_rate` is null while the organisation has no
+// single price: each room then still charges its own, and `room_rates` lists
+// the distinct ones, lowest first.
+export interface Pricing {
+  hourly_rate: number | null
+  currency: string
+  room_rates: number[]
+}
+
 export type Booking = {
   id: string
   org_id: string
@@ -61,6 +73,12 @@ export type Booking = {
   end_time: string
   duration_hours: number
   total_amount: number
+  // U05: the price of one hour when the booking was made. A cancellation
+  // credit is computed with it, whatever an hour costs today. Absent from a
+  // list row when it is the room's current price (the API does not send the
+  // number twice), null on a row written before the column existed: either
+  // way `room.hourly_rate` is then the price to use.
+  hourly_rate?: number | null
   // C03: `expired` = an unpaid hold whose deadline passed (holds no slot,
   // can be retried); `paid_unfulfilled` = money arrived late for a slot that
   // was taken meanwhile (kept visible; refunds are O02).
@@ -300,6 +318,40 @@ export type SupportRequestBody = {
   website: string
 }
 
+// "Agendar visita" (U08): a request to see the space, sent through the help
+// form's endpoint family and stored as an inbox row.
+export type VisitDay = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday'
+export type VisitTime = 'morning' | 'afternoon' | 'evening'
+
+export type VisitRequestBody = {
+  name: string
+  // Ignored (the account's address is used) when signed in, as on the help form.
+  email: string
+  phone: string
+  profession: string
+  preferred_days: VisitDay[]
+  preferred_times: VisitTime[]
+  message: string
+  consent: true
+  // The language the page is shown in: the confirmation email is written in it.
+  locale: 'pt' | 'en'
+  context: SupportRequestBody['context']
+  // Honeypot: always empty from a real form.
+  website: string
+}
+
+// What a visit request leaves in its inbox row's `context` (U08).
+export type VisitAnswers = {
+  name: string
+  phone: string
+  profession: string
+  preferred_days: VisitDay[]
+  preferred_times: VisitTime[]
+  message: string
+  locale: 'pt' | 'en'
+  consent_at: string
+}
+
 // Triage (C19, G04): `in_progress` means someone is on it.
 export type SupportStatus = 'new' | 'in_progress' | 'closed'
 
@@ -322,7 +374,8 @@ export type SupportRequestRow = {
   booking_id: string | null
   booking: Booking | null
   message: string
-  context: SupportRequestBody['context']
+  // A visit request (U08) adds `kind: 'visit'` and its answers under `visit`.
+  context: SupportRequestBody['context'] & { kind?: 'visit'; visit?: VisitAnswers }
   created_at: string
   updated_at: string
 }
