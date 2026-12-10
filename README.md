@@ -587,7 +587,9 @@ runs in AWS until the repository variables `INFRA_ENABLED` and
 [docs/runbooks/aws.md](docs/runbooks/aws.md). The pieces:
 
 - `docker-compose.prod.yml` + `docker-compose.prod.awslogs.yml`, `deploy/`
-  (Caddyfile, `deploy.sh`, `db-bootstrap.sh`, `backup.sh`, `restore.sh`,
+  (Caddyfile, `maintenance/index.html` — what Caddy answers with, 503 and
+  `Retry-After`, while a deploy replaces the app or the app is down (U02) —
+  `deploy.sh`, `db-bootstrap.sh`, `backup.sh`, `restore.sh`,
   the backup timer and its failure unit, `cloud-init.yaml`) and
   `.env.production.example`, every variable documented. With
   `APP_ENV=production` the backend refuses to start on a development
@@ -611,7 +613,9 @@ runs in AWS until the repository variables `INFRA_ENABLED` and
   ```
 
   (health through Caddy, bootstrap, sign-up, a booking, the rate limiter's
-  proxy identity, a signed Stripe webhook; then dump → drop → restore).
+  proxy identity, a signed Stripe webhook, `deploy.sh` with its rollback,
+  the maintenance page during a deploy and with the frontend stopped; then
+  dump → drop → restore).
 
 ## Testing
 

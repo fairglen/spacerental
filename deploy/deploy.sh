@@ -7,10 +7,12 @@
 #
 # Steps: the `.env` from SSM Parameter Store (0600) with DATABASE_URL
 # appended from the app role's secret (E09) → this commit's Compose files,
-# Caddyfile, scripts and units from s3://$BACKUP_BUCKET/deploy/<sha>/ → ECR
-# login → pull the two images tagged sha-<7> → the media directory owned by
-# the backend's user → `up -d --remove-orphans` → both HEALTHCHECKs healthy
-# within 120 s; if not, and a previous deploy is recorded in CURRENT_SHA,
+# Caddyfile, maintenance page (U02), scripts and units from
+# s3://$BACKUP_BUCKET/deploy/<sha>/ → ECR login → pull the two images tagged
+# sha-<7> → the media directory owned by the backend's user → `up -d
+# --remove-orphans` (Caddy stays up and answers 503 with the maintenance
+# page while the two app containers are replaced, U02) → both HEALTHCHECKs
+# healthy within 120 s; if not, and a previous deploy is recorded in CURRENT_SHA,
 # its images come back up, health is awaited again, `rolled back to <sha>`
 # is printed and the exit code stays 1 (E14: the workflow red, the site
 # up) → CURRENT_SHA/PREVIOUS_SHA recorded → prune.
@@ -157,12 +159,18 @@ else
   install_release() {
     local release="releases/$SHA"
     rm -rf "$release"
-    mkdir -p "$release" deploy
+    mkdir -p "$release" deploy/maintenance
     aws s3 cp --recursive --only-show-errors "s3://$BACKUP_BUCKET/deploy/$SHA/" "$release/"
     # Renames, not copies: this very script may be among the files replaced,
     # and bash keeps reading the old inode.
     mv -f "$release/docker-compose.prod.yml" "$release/docker-compose.prod.awslogs.yml" .
     mv -f "$release/deploy/Caddyfile" deploy/Caddyfile
+    # U02: the maintenance page Caddy serves from the mounted directory — a
+    # replaced file is live at once, no restart. Optional: a release from
+    # before U02 has none, and a rollback to it must still install.
+    if [ -f "$release/deploy/maintenance/index.html" ]; then
+      mv -f "$release/deploy/maintenance/index.html" deploy/maintenance/index.html
+    fi
     local script
     for script in deploy.sh backup.sh restore.sh db-bootstrap.sh media-migrate.sh; do
       chmod 755 "$release/deploy/$script"
@@ -181,7 +189,7 @@ else
     fi
     rm -rf "$release"
   }
-  run_fn "aws s3 cp --recursive s3://$BACKUP_BUCKET/deploy/$SHA/ releases/$SHA/ && mv the Compose files, deploy/Caddyfile, *.sh and the systemd units into place" install_release
+  run_fn "aws s3 cp --recursive s3://$BACKUP_BUCKET/deploy/$SHA/ releases/$SHA/ && mv the Compose files, deploy/Caddyfile, deploy/maintenance/index.html, *.sh and the systemd units into place" install_release
 fi
 
 if [ "$LOCAL" = 1 ]; then
