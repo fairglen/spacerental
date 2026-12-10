@@ -1,12 +1,12 @@
 {
   "brand": {
     "name": "FlowSpace",
-    "tagline": "Gabinetes profissionais"
+    "tagline": "Salas profissionais"
   },
   "hero": {
     "headline_start": "O seu espaço,",
     "headline_highlight": "no seu tempo.",
-    "description": "Gabinetes tranquilos e bem equipados para profissionais de saúde e bem-estar. Reserve à hora e trabalhe à sua maneira.",
+    "description": "Salas equipadas para profissionais de saúde e bem-estar. Reserve à hora e trabalhe à sua maneira.",
     "support": "Um espaço partilhado onde cada profissional mantém a sua autonomia e a sua forma de trabalhar.",
     "cta_primary": "Ver Espaços",
     "cta_primary_rooms": "Ver Salas",
@@ -56,12 +56,14 @@
     "step_4_desc": "Receba as instruções de acesso e comece a trabalhar."
   },
   "valueProps": {
-    "privacy_title": "Privacidade Total",
-    "privacy_desc": "Cada sala é completamente isolada e insonorizada para sessões confidenciais.",
+    "equipped_title": "Salas Equipadas",
+    "equipped_desc": "Poltronas confortáveis, secretária e Wi-Fi. Tudo pronto para as suas sessões.",
     "booking_title": "Reserva Online",
     "booking_desc": "Reserve a sua sala em segundos, a qualquer hora, sem telefonemas.",
-    "flexibility_title": "Máxima Flexibilidade",
-    "flexibility_desc": "À hora ou com um pacote de horas pré-pagas. A escolha é sua."
+    "autonomy_title": "Total Autonomia",
+    "autonomy_desc": "Os seus horários, os seus clientes, a sua forma de trabalhar.",
+    "pricing_title": "Preços Flexíveis",
+    "pricing_desc": "À hora ou com um pacote de horas pré-pago. A escolha é sua."
   },
   "spaceCards": {
     "section_title": "Espaços Disponíveis",
@@ -99,7 +101,7 @@
   },
   "footer": {
     "my_bookings": "As minhas reservas",
-    "tagline": "Espaços profissionais por hora para profissionais de saúde e bem-estar.",
+    "tagline": "Salas profissionais por hora para profissionais de saúde e bem-estar.",
     "links_heading": "Links",
     "spaces": "Espaços",
     "rooms": "Salas",

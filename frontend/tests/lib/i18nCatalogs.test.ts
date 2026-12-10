@@ -33,6 +33,9 @@ describe('i18n catalogs', () => {
     // C18: cancelling up to 24h ahead is what the product does by itself;
     // whether money comes back is a person's answer, never a promise here.
     ['free cancellation or refunds', /cancelamento gratuito|free cancellation|reembols|refund|devolu[cç]/i],
+    // U04: the venue has neither, and the rentable unit is a "sala" / "room".
+    ['air conditioning or soundproofing', /ar[- ]condicionado|climatiza|insonoriz|ac[úu]stic|air[- ]condition|soundproof|completely isolated|completamente isolad/i],
+    ['a "gabinete", "consultório" or "office"', /gabinete|consult[óo]rio|\boffices?\b|consulting room|\bcabinet/i],
   ])('do not promise %s', (_label, pattern) => {
     const offenders = [...Object.entries(ptFlat), ...Object.entries(enFlat)]
       .filter(([, value]) => pattern.test(value))

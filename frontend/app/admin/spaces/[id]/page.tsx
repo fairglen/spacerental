@@ -31,6 +31,7 @@ import type { Room, Space } from '@/types'
 const schema = z.object({
   name: z.string().min(2, 'Nome obrigatório'),
   description: z.string(),
+  description_en: z.string(),
   address: z.string(),
   city: z.string(),
   timezone: z.string().min(1, 'Fuso horário obrigatório'),
@@ -51,6 +52,7 @@ function toForm(space: Space): FormValues {
   return {
     name: space.name,
     description: space.description ?? '',
+    description_en: space.description_en ?? '',
     address: space.address ?? '',
     city: space.city ?? '',
     timezone: space.timezone ?? 'Europe/Lisbon',
@@ -128,6 +130,7 @@ function SpaceDetail({ spaceId }: { spaceId: string }) {
             name: values.name,
             // Blank clears a stored value: the API takes an explicit null.
             description: values.description.trim() || null,
+            description_en: values.description_en.trim() || null,
             address: values.address.trim() || null,
             city: values.city.trim() || null,
             timezone: values.timezone,
@@ -146,6 +149,9 @@ function SpaceDetail({ spaceId }: { spaceId: string }) {
           </FormField>
           <FormField id="description" label="Descrição" full>
             <Textarea id="description" rows={3} {...form.register('description')} />
+          </FormField>
+          <FormField id="description_en" label="Descrição em inglês" hint="Para quem lê o site em inglês. Em branco, mostra-se a descrição em português." full>
+            <Textarea id="description_en" rows={3} {...form.register('description_en')} />
           </FormField>
         </FormSection>
         <FormSection title="Localização" description="A morada e o ponto no mapa; o fuso horário é o relógio do horário de funcionamento (R01).">

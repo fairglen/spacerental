@@ -196,6 +196,8 @@ class SpaceOut(BaseModel):
     org_id: uuid.UUID
     name: str
     description: str | None
+    # The description in English (U04); null = show `description`.
+    description_en: str | None = None
     address: str | None
     city: str | None
     postal_code: str | None
@@ -215,6 +217,7 @@ class SpaceOut(BaseModel):
 class SpaceCreate(BaseModel):
     name: Name
     description: Description | None = None
+    description_en: Description | None = None
     address: Address | None = None
     city: City | None = None
     postal_code: PostalCode | None = None
@@ -240,11 +243,20 @@ class CopyToAllDaysBody(BaseModel):
 
 class SpaceUpdate(RejectExplicitNull):
     nullable_fields = frozenset(
-        {"description", "address", "city", "postal_code", "latitude", "longitude"}
+        {
+            "description",
+            "description_en",
+            "address",
+            "city",
+            "postal_code",
+            "latitude",
+            "longitude",
+        }
     )
 
     name: Name | None = None
     description: Description | None = None
+    description_en: Description | None = None
     address: Address | None = None
     city: City | None = None
     postal_code: PostalCode | None = None

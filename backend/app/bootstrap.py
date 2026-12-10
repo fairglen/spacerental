@@ -34,6 +34,13 @@ from app.models.package import Package
 from app.models.space import AvailabilityRule, Room, Space
 from app.models.user import User
 from app.seed import require_migrated_schema
+from app.site_facts import (
+    ROOM_AMENITIES,
+    ROOM_CAPACITY,
+    VENUE_AMENITIES,
+    VENUE_DESCRIPTION,
+    VENUE_DESCRIPTION_EN,
+)
 
 # ── Defaults: flowspace-site/assets/data/business.json ──────────────────────
 # The site's address block (the seed's "R." abbreviation is the seed's own).
@@ -44,10 +51,11 @@ SITE_LOCATION = {
     "latitude": Decimal("38.755723"),
     "longitude": Decimal("-9.279799"),
 }
-SITE_DESCRIPTION = (
-    "Gabinetes para profissionais de saúde e bem-estar, à hora, em Queluz — Massamã. "
-    "Sem contratos nem caução: reserve online e pague só as horas que usa."
-)
+# business.json → venue_description / venue_description_en (U04): what the
+# space says about itself on the rooms page, in both languages. The site's
+# `description` is a different text — its search snippet.
+SITE_DESCRIPTION = VENUE_DESCRIPTION
+SITE_DESCRIPTION_EN = VENUE_DESCRIPTION_EN
 # The pilot location's clock (R01) and the site's hours: every day 08:00-22:00.
 SITE_TIMEZONE = "Europe/Lisbon"
 SITE_OPENS, SITE_CLOSES = time(8, 0), time(22, 0)
@@ -57,8 +65,9 @@ SITE_OPENS, SITE_CLOSES = time(8, 0), time(22, 0)
 class RoomSpec:
     name: str
     hourly_rate: Decimal
-    capacity: int = 2
-    amenities: tuple[str, ...] = ()
+    # Every room holds the same and is equipped alike (U04).
+    capacity: int = ROOM_CAPACITY
+    amenities: tuple[str, ...] = ROOM_AMENITIES
 
 
 @dataclass(frozen=True)
@@ -69,28 +78,12 @@ class PackSpec:
     validity_days: int
 
 
-# business.json → rooms: name, price_per_hour, capacity, equipment.
-# DECISION: the site leaves Sala Brisa's capacity unset; 2 (the professional
-# and one client, as Sala Calma) until the owner sets it.
+# business.json → rooms: name, price_per_hour, capacity, equipment. Since U04
+# the three share one capacity and one tag set (RoomSpec's defaults).
 DEFAULT_ROOMS = (
-    RoomSpec(
-        "Sala Calma",
-        Decimal("12.00"),
-        2,
-        ("Ar condicionado", "Isolamento acústico", "Wi-Fi", "2 cadeirões"),
-    ),
-    RoomSpec(
-        "Sala Brisa",
-        Decimal("15.00"),
-        2,
-        ("Ar condicionado", "Isolamento acústico", "Mesa de trabalho", "Wi-Fi"),
-    ),
-    RoomSpec(
-        "Sala Névoa",
-        Decimal("18.00"),
-        6,
-        ("Ar condicionado", "Luz natural", "4–6 lugares", "Wi-Fi"),  # noqa: RUF001 — the site's text
-    ),
+    RoomSpec("Sala Calma", Decimal("12.00")),
+    RoomSpec("Sala Brisa", Decimal("15.00")),
+    RoomSpec("Sala Névoa", Decimal("18.00")),
 )
 # business.json → packs[0]: "Pack 10 horas", 10 hours, 10 % off the hourly
 # price, "Sem expiração". DECISION: the site gives no pack price and no
@@ -103,13 +96,13 @@ PACK_NO_EXPIRY_DAYS = 3650
 DEFAULT_PACKS = (PackSpec("Pack 10 horas", 10, Decimal("108.00"), PACK_NO_EXPIRY_DAYS),)
 # The seed's palette, in the seed's order.
 ROOM_COLORS = ("#A8D5BA", "#B8D4E8", "#D4C5E2", "#F2D6A2", "#E8C4C4")
-# The space itself lists what the site lists for every room.
-SPACE_AMENITIES = ("Ar condicionado", "Wi-Fi")
+# The space itself lists what holds for the venue as a whole.
+SPACE_AMENITIES = VENUE_AMENITIES
 
 
 def parse_room(raw: str) -> RoomSpec:
-    """`name:hourly-rate` → RoomSpec, with the site's capacity and equipment
-    when the name is one of the site's rooms."""
+    """`name:hourly-rate` → RoomSpec, with the capacity and equipment every
+    room has."""
     name, sep, rate = raw.rpartition(":")
     if not sep or not name.strip():
         raise argparse.ArgumentTypeError(f"--room expects name:hourly-rate, got {raw!r}")
@@ -119,9 +112,6 @@ def parse_room(raw: str) -> RoomSpec:
         raise argparse.ArgumentTypeError(f"--room {raw!r}: {rate!r} is not an amount") from None
     if hourly_rate <= 0:
         raise argparse.ArgumentTypeError(f"--room {raw!r}: the hourly rate must be positive")
-    known = next((r for r in DEFAULT_ROOMS if r.name == name.strip()), None)
-    if known is not None:
-        return RoomSpec(known.name, hourly_rate, known.capacity, known.amenities)
     return RoomSpec(name.strip(), hourly_rate)
 
 
@@ -212,6 +202,7 @@ async def bootstrap(session: AsyncSession, options: BootstrapOptions) -> Bootstr
         org_id=org.id,
         name=options.space_name or options.name,
         description=SITE_DESCRIPTION,
+        description_en=SITE_DESCRIPTION_EN,
         images=[],
         amenities=list(SPACE_AMENITIES),
         timezone=SITE_TIMEZONE,

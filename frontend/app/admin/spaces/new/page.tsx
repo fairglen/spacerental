@@ -24,6 +24,7 @@ import type { FieldErrors, UseFormRegister, UseFormSetValue } from 'react-hook-f
 const schema = z.object({
   name: z.string().min(2, 'Nome obrigatório'),
   description: z.string().optional(),
+  description_en: z.string().optional(),
   address: z.string().min(2, 'Morada obrigatória'),
   city: z.string().min(2, 'Cidade obrigatória'),
   timezone: z.string().min(1, 'Fuso horário obrigatório'),
@@ -58,6 +59,8 @@ export default function NewSpacePage() {
       adminApi.createSpace({
         ...data,
         ...locationPayload(data),
+        // Blank = no English text: the Portuguese description is shown.
+        description_en: data.description_en?.trim() || undefined,
         amenities: data.amenities ? data.amenities.split(',').map(s => s.trim()).filter(Boolean) : [],
       }, api),
     // Photos need a space to belong to, so the form's second step appears once
@@ -110,6 +113,13 @@ export default function NewSpacePage() {
                 placeholder="Descrição breve do espaço..." />
             </div>
             <div>
+              <Label htmlFor="description_en">Descrição em inglês</Label>
+              <textarea id="description_en" {...register('description_en')}
+                className="mt-1 flex min-h-[80px] w-full rounded-lg border border-border bg-white px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary"
+                placeholder="Opcional — para quem lê o site em inglês." />
+              <p className="text-xs text-muted-foreground mt-1">Em branco, mostra-se a descrição em português.</p>
+            </div>
+            <div>
               <Label htmlFor="address">Morada *</Label>
               <Input id="address" {...register('address')} className="mt-1" placeholder="ex: Rua das Flores, 123" />
               {errors.address && <p className="text-xs text-red-500 mt-1">{errors.address.message}</p>}
@@ -134,7 +144,7 @@ export default function NewSpacePage() {
             />
             <div>
               <Label htmlFor="amenities">Comodidades (separadas por vírgula)</Label>
-              <Input id="amenities" {...register('amenities')} className="mt-1" placeholder="ex: Wi-Fi, Ar condicionado, Insonorizado" />
+              <Input id="amenities" {...register('amenities')} className="mt-1" placeholder="ex: Wi-Fi, Poltronas confortáveis, Secretária" />
             </div>
             {mutation.isError && <p className="text-sm text-red-600">Erro ao criar espaço. Tente novamente.</p>}
             <div className="flex gap-3 pt-2">

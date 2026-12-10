@@ -15,8 +15,8 @@ const allo = localFont({ src: './fonts/allo.woff2', weight: '100 900', display: 
 // Metadata is rendered on the server before any locale choice exists, so it
 // reads the Portuguese catalog directly: one source for the brand line.
 const BRAND_LINE = `${pt.brand.name} · ${pt.brand.tagline}`
-const DESCRIPTION =
-  'Gabinetes profissionais para profissionais de saúde e bem-estar, disponíveis à hora. Reserve online, sem contratos longos.'
+// U04: the hero's two sentences — what the venue says about itself.
+const DESCRIPTION = `${pt.hero.description} ${pt.hero.support}`
 
 // B50: the brand set under /brand (a copy of the static site's; see
 // tests/lib/brandParity.test.ts) — favicons, the Open Graph card, a manifest.

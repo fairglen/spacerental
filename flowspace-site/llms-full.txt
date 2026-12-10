@@ -1,6 +1,6 @@
-# FlowSpace · Gabinetes profissionais
+# FlowSpace · Salas profissionais
 
-> Gabinetes profissionais à hora em Queluz (Massamã, Sintra, Lisboa) para profissionais de saúde e bem-estar: salas equipadas reservadas apenas pelas horas necessárias, sem contratos nem caução, com reserva e pagamento online.
+> Salas profissionais à hora em Queluz (Massamã, Sintra, Lisboa) para profissionais de saúde e bem-estar: equipadas e reservadas apenas pelas horas necessárias, sem contratos nem caução, com reserva e pagamento online.
 
 ## Factos
 
@@ -25,15 +25,15 @@
 
 ## Salas
 
-- Sala Calma: até 2 pessoas; Ar condicionado, Isolamento acústico, Wi-Fi, 2 cadeirões; 12€/hora
-- Sala Brisa: Ar condicionado, Isolamento acústico, Mesa de trabalho, Wi-Fi; 15€/hora
-- Sala Névoa: até 6 pessoas; Ar condicionado, Luz natural, 4–6 lugares, Wi-Fi; 18€/hora
+- Sala Calma: até 4 pessoas; Poltronas confortáveis, Secretária, Wi-Fi; 12€/hora
+- Sala Brisa: até 4 pessoas; Poltronas confortáveis, Secretária, Wi-Fi; 15€/hora
+- Sala Névoa: até 4 pessoas; Poltronas confortáveis, Secretária, Wi-Fi; 18€/hora
 
 ## Perguntas frequentes
 
 ### Para quem é o FlowSpace?
 
-Para profissionais de saúde e bem-estar — psicólogos, terapeutas, nutricionistas, coaches e outros profissionais — que precisam de um gabinete profissional em Queluz sem assumir um contrato de arrendamento. Reserva apenas as horas de que precisa.
+Para profissionais de saúde e bem-estar — psicólogos, terapeutas, nutricionistas, coaches e outros profissionais — que precisam de uma sala profissional em Queluz sem assumir um contrato de arrendamento. Reserva apenas as horas de que precisa.
 
 ### Como reservo uma sala?
 
@@ -57,7 +57,7 @@ O acesso faz-se com um código de acesso, que fica disponível na sua área de c
 
 ### O que está incluído na reserva?
 
-Todas as salas têm ar condicionado e Wi-Fi. Sala Calma: isolamento acústico, 2 cadeirões. Sala Brisa: isolamento acústico, mesa de trabalho. Sala Névoa: luz natural, 4–6 lugares.
+Todas as salas têm poltronas confortáveis, secretária e Wi-Fi.
 
 ### Preciso de uma sala todas as semanas. Têm condições especiais?
 
