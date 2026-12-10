@@ -93,6 +93,9 @@ ROUTES: dict[tuple[str, str], str] = {
     ("GET", f"{API}/admin/support/requests/{{request_id}}"): OPERATOR,
     ("GET", f"{API}/admin/organization"): OPERATOR,
     ("PUT", f"{API}/admin/organization"): OPERATOR,
+    # U05: the avulso hourly price; its cross-org cases are in test_pricing.py too.
+    ("GET", f"{API}/admin/pricing"): OPERATOR,
+    ("PUT", f"{API}/admin/pricing"): OPERATOR,
     # B61: the email gateway's state and a self-addressed test send.
     ("GET", f"{API}/admin/email/status"): OPERATOR,
     ("POST", f"{API}/admin/email/test"): OPERATOR,
@@ -230,6 +233,7 @@ BODIES: dict[tuple[str, str], dict] = {
     ("PUT", f"{API}/admin/users/{{user_id}}"): {"name": "Sweep"},
     ("POST", f"{API}/admin/purchases/{{purchase_id}}/adjust"): {"hours": "1", "reason": "sweep"},
     ("PUT", f"{API}/admin/organization"): {"name": "Sweep org"},
+    ("PUT", f"{API}/admin/pricing"): {"hourly_rate": "1.00"},
     ("PUT", f"{API}/admin/purchases/{{purchase_id}}"): {"admin_note": "sweep"},
     ("POST", f"{API}/admin/users/{{user_id}}/complimentary-hours"): {
         "hours": "1",

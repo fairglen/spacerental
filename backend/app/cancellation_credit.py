@@ -3,7 +3,9 @@
 Money never moves. A booking that was paid for — `hourly`, the money share
 of `mixed`, or an operator's `manual` one — and is cancelled becomes a
 purchase row of `source = cancellation_credit`: `credit_hours = total_amount
-/ room.hourly_rate` (what the recorded amount buys at the room's rate),
+/ booking.hourly_rate` (what the recorded amount bought at the price the
+booking was made at — U05: never today's price, so a price change cannot
+turn a paid hour into more or less than an hour of credit),
 `amount_paid = total_amount` so money reports still add up, no package, and
 an expiry of CANCELLATION_CREDIT_VALIDITY_DAYS. One credit per booking,
 ever (unique `source_booking_id`). Never for an unpaid hold, an expired one
@@ -52,7 +54,12 @@ class CreditTooLargeError(Exception):
 
 
 def credit_hours_for(booking: Booking) -> Decimal:
-    rate = booking.room.hourly_rate
+    # The booking's own price (U05). A row without one was written by a
+    # release older than U05 after migration 0024 — a rolled-back deploy —
+    # and falls back to what that release itself would have used.
+    rate = booking.hourly_rate
+    if rate is None:
+        rate = booking.room.effective_hourly_rate
     if rate <= 0 or booking.total_amount <= 0:
         return Decimal("0.00")
     return (booking.total_amount / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

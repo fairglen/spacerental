@@ -176,6 +176,16 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/pricing",
+    "operation_id": "admin_get_pricing_api_v1_admin_pricing_get"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/pricing",
+    "operation_id": "admin_update_pricing_api_v1_admin_pricing_put"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/purchases",
     "operation_id": "admin_list_purchases_api_v1_admin_purchases_get"
   },

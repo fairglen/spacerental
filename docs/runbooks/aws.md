@@ -300,7 +300,9 @@ docker compose -f docker-compose.prod.yml -f docker-compose.prod.awslogs.yml exe
 It creates the organisation `flowspace` (the slug `CUSTOMER_ENROLLMENT_ORG_SLUG`
 names), the space with the site's address and hours, the three rooms
 (`Sala Calma` 12 €, `Sala Brisa` 15 €, `Sala Névoa` 18 €; `--room
-"Nome:preço"` to change them), the pack (`Pack 10 horas`; `--pack
+"Nome:preço"` to change them — rooms all given the same price make it the
+organisation's avulso price, edited afterwards in Admin → Pacotes; different
+prices leave it unset until an admin sets one there, U05), the pack (`Pack 10 horas`; `--pack
 "Nome:horas:preço:dias"`), and your admin account without a password, and
 **prints the "Defina a sua password" link** (valid 60 minutes; with
 `EMAIL_MODE=live` it is emailed too). Running it again changes nothing.

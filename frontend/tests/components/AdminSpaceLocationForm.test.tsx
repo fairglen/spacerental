@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 's-1' }),
 }))
 vi.mock('@/lib/api', () => ({
-  adminApi: { getSpaces: vi.fn(), getSpace: vi.fn(), createSpace: vi.fn(), updateSpace: vi.fn(), updateRoom: vi.fn(), duplicateRoom: vi.fn(), createRoom: vi.fn(), deleteSpace: vi.fn(), getHistory: vi.fn() },
+  adminApi: { getSpaces: vi.fn(), getSpace: vi.fn(), createSpace: vi.fn(), updateSpace: vi.fn(), updateRoom: vi.fn(), duplicateRoom: vi.fn(), createRoom: vi.fn(), deleteSpace: vi.fn(), getHistory: vi.fn(), getPricing: vi.fn() },
 }))
 
 const space: Space = {
@@ -49,6 +49,7 @@ beforeEach(() => {
   vi.mocked(adminApi.getSpaces).mockResolvedValue([{ ...space, rooms: [] }])
   vi.mocked(adminApi.createSpace).mockResolvedValue(space)
   vi.mocked(adminApi.updateSpace).mockResolvedValue(space)
+  vi.mocked(adminApi.getPricing).mockResolvedValue({ hourly_rate: 11, currency: 'EUR', room_rates: [11] })
 })
 
 describe('new space form — location', () => {

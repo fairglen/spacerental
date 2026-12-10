@@ -214,7 +214,11 @@ async def create_booking(
     # Calculate duration and cost
     delta = body.end_time - body.start_time
     duration_hours = Decimal(str(round(delta.total_seconds() / 3600, 2)))
-    total_amount = duration_hours * room.hourly_rate
+    # U05: the organisation's avulso price, or the room's own while it has
+    # none — decided in one place (`Room.effective_hourly_rate`) and kept on
+    # the booking, so a later price change never reprices it.
+    hourly_rate = room.effective_hourly_rate
+    total_amount = duration_hours * hourly_rate
 
     # What the client asked for is only a request: the method stored, the pack
     # share and the amount charged are all decided here, from the ledger.
@@ -252,7 +256,7 @@ async def create_booking(
         else:
             method = PaymentMethod.mixed
             # `total_amount` is the money charged: the uncovered hours.
-            total_amount = (duration_hours - package_hours_used) * room.hourly_rate
+            total_amount = (duration_hours - package_hours_used) * hourly_rate
 
     pays_with_package = method is PaymentMethod.package
 
@@ -266,6 +270,7 @@ async def create_booking(
         # The hourly value of the slot either way. Package bookings take no
         # fresh charge — the money arrived when the package was bought.
         total_amount=total_amount,
+        hourly_rate=hourly_rate,
         status=BookingStatus.confirmed if pays_with_package else BookingStatus.pending,
         payment_method=method,
         package_hours_used=package_hours_used,

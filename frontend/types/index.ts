@@ -39,6 +39,8 @@ export type Room = {
   name: string
   description: string | null
   capacity: number
+  // What an hour in this room costs now (U05): the organisation's avulso
+  // price when it has one, the room's own rate otherwise. The API decides.
   hourly_rate: number
   images: string[]
   // In display order; the first is the cover.
@@ -50,6 +52,16 @@ export type Room = {
   availability_rules?: OpeningWindow[]
 }
 
+// U05: the organisation's avulso (pay-as-you-go) price of one hour, edited
+// in Admin → Pacotes. `hourly_rate` is null while the organisation has no
+// single price: each room then still charges its own, and `room_rates` lists
+// the distinct ones, lowest first.
+export interface Pricing {
+  hourly_rate: number | null
+  currency: string
+  room_rates: number[]
+}
+
 export type Booking = {
   id: string
   org_id: string
@@ -59,6 +71,12 @@ export type Booking = {
   end_time: string
   duration_hours: number
   total_amount: number
+  // U05: the price of one hour when the booking was made. A cancellation
+  // credit is computed with it, whatever an hour costs today. Absent from a
+  // list row when it is the room's current price (the API does not send the
+  // number twice), null on a row written before the column existed: either
+  // way `room.hourly_rate` is then the price to use.
+  hourly_rate?: number | null
   // C03: `expired` = an unpaid hold whose deadline passed (holds no slot,
   // can be retried); `paid_unfulfilled` = money arrived late for a slot that
   // was taken meanwhile (kept visible; refunds are O02).
