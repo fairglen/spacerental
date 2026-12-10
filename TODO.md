@@ -921,6 +921,22 @@ departure confidence, retention, report, authz); authz/openapi updated.
 **State: QUEUED.** Drop the deprecated always-`null` `access_code` from the
 booking schema and the dashboard/admin booking display (see D-L01b).
 
+### L04 — Re-encode production's `ACCESS_PIN_KEY` url-safe and lift the `cryptography` pin
+
+**Found 2026-12-08:** the deploy of `b00509e` (#198, a base-image digest
+bump) rebuilt the backend with an unpinned `cryptography` 51.0.1, which
+rejects a standard-base64 Fernet key; the backend crashed at import
+(`ACCESS_PIN_KEY must be a 32-byte url-safe base64 key`) and `deploy.sh`
+rolled back to `ac06e7b`. `docs/runbooks/nuki.md` recommends
+`openssl rand -base64 32`, which writes `+` and `/`. Stopgap shipped:
+`cryptography==50.0.2` in `backend/requirements.txt`, a Dependabot ignore for
+`>=51`, and `TestEncryption.test_a_standard_base64_key_is_accepted`.
+
+**Acceptance:** the key in `/spacerental/prod/env` is the same bytes re-encoded
+url-safe (`+`→`-`, `/`→`_`, no quotes) and a stored PIN still decrypts; the
+runbook generates keys with `Fernet.generate_key()` only; then the pin, the
+Dependabot ignore and the stopgap test are removed or inverted.
+
 ### O99 — Outcome 3 acceptance
 
 **Depends on:** O01–O05. **Scope:** integrated operational recovery exercise.

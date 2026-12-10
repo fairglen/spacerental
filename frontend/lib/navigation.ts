@@ -1,3 +1,18 @@
+import type { SpaceMode } from '@/lib/hooks/useSingleSpace'
+
+/** The id of the "Salas Disponíveis" heading on the rooms page (U07). */
+export const ROOMS_ANCHOR = 'salas'
+
+/**
+ * Where "Salas / Rooms" in the menu and the footer leads (U07). With one
+ * space, `/spaces` opens with the venue and its map above the rooms, so the
+ * link names the rooms heading. With several, `/spaces` is the list of spaces
+ * and there is nothing to anchor to; until the mode is known, neither.
+ */
+export function browseHref(mode: SpaceMode): string {
+  return mode === 'single' ? `/spaces#${ROOMS_ANCHOR}` : '/spaces'
+}
+
 /**
  * Only ever follow a `callbackUrl` that is a same-origin relative path (B28).
  * The value arrives in the query string, so anything that could leave the

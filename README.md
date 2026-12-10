@@ -309,6 +309,14 @@ inspect the diff before deciding whether a migration or metadata repair is neede
 - Pack redemption confirms immediately and restores hours on eligible
   cancellation. Customer signup joins the configured location as a member (C01).
   The complete isolated package redemption/cancellation journey remains C02.
+- **One avulso price per organisation** (U05): the price of an hour booked
+  without a pack is `organizations.payg_hourly_rate`, edited in Admin →
+  Pacotes ("Preço avulso") next to the pack prices, and the same in every
+  room. Every charge and every room payload reads it through
+  `Room.effective_hourly_rate`; a booking keeps the price it was made at
+  (`bookings.hourly_rate`), so a change never reprices what exists. An
+  organisation that never set one (its rooms had different prices when
+  migration 0024 ran) keeps charging each room's own rate until it does.
 - **Booking is hourly only**: one or more contiguous hours, picked on a day
   ("Dia") or week ("Semana") calendar view. The week is the default from 1024px
   up, the day below; the customer's own choice sticks for the browser session.
@@ -435,6 +443,26 @@ curl -s http://localhost:8000/__test__/emails | jq    # as últimas 20, com as l
 (A segunda rota existe apenas com `TEST_HOOKS_ENABLED=true` — ligado no
 Compose de desenvolvimento — fora de `APP_ENV=production`.)
 
+Para ver os modelos sem enviar nada (U09), com dados de exemplo — um `.html`
+e um `.txt` por mensagem, a confirmação, a alteração e o cancelamento de
+reserva em português e em inglês:
+
+```bash
+docker compose exec backend python -m app.email_preview /tmp/emails
+docker compose cp backend:/tmp/emails ./emails   # depois abra ./emails/booking-confirmed.pt.html no browser
+```
+
+Todos os emails HTML usam a mesma moldura (`_branded()` em
+`backend/app/email.py`): uma tabela de 600 px com estilos em linha, o
+logótipo pequeno na assinatura e uma paleta escura para os clientes que a
+pedem. **Língua:** a confirmação e o cancelamento de reserva existem em
+português e em inglês. O servidor não guarda a língua do cliente: a app envia
+a língua da interface em `Accept-Language` em cada pedido, o pedido do
+próprio cliente decide a língua do email que provoca, a sessão de Checkout
+leva-a nos metadados até ao webhook que confirma a reserva paga, e uma ação
+do operador (confirmar, mover, cancelar) envia em português. Os restantes
+emails são só em português.
+
 **Em produção o envio é feito pelo Amazon SES** (`EMAIL_MODE=ses`, E20), com
 as credenciais do próprio servidor (a instance role) e sem nenhuma chave no
 `.env`: o Terraform verifica o domínio (`infra/prod/email.tf`), o operador
@@ -544,7 +572,8 @@ BOOKING_MAX_ADVANCE_DAYS=7 docker compose up -d --build backend frontend
 ```
 
 Cancelling a paid booking never refunds money (K01): the paid hours —
-`total_amount / hourly_rate` — go to the customer's hour bank as a
+`total_amount / hourly_rate`, at the price the booking was made at (U05) — go
+to the customer's hour bank as a
 "Crédito — cancelamento de <data>" row that spends like any pack, valid for
 `CANCELLATION_CREDIT_VALIDITY_DAYS` (default 365; Compose hands it to the
 frontend as `NEXT_PUBLIC_CANCELLATION_CREDIT_VALIDITY_DAYS` for the cancel
@@ -587,7 +616,9 @@ runs in AWS until the repository variables `INFRA_ENABLED` and
 [docs/runbooks/aws.md](docs/runbooks/aws.md). The pieces:
 
 - `docker-compose.prod.yml` + `docker-compose.prod.awslogs.yml`, `deploy/`
-  (Caddyfile, `deploy.sh`, `db-bootstrap.sh`, `backup.sh`, `restore.sh`,
+  (Caddyfile, `maintenance/index.html` — what Caddy answers with, 503 and
+  `Retry-After`, while a deploy replaces the app or the app is down (U02) —
+  `deploy.sh`, `db-bootstrap.sh`, `backup.sh`, `restore.sh`,
   the backup timer and its failure unit, `cloud-init.yaml`) and
   `.env.production.example`, every variable documented. With
   `APP_ENV=production` the backend refuses to start on a development
@@ -611,7 +642,9 @@ runs in AWS until the repository variables `INFRA_ENABLED` and
   ```
 
   (health through Caddy, bootstrap, sign-up, a booking, the rate limiter's
-  proxy identity, a signed Stripe webhook; then dump → drop → restore).
+  proxy identity, a signed Stripe webhook, `deploy.sh` with its rollback,
+  the maintenance page during a deploy and with the frontend stopped; then
+  dump → drop → restore).
 
 ## Testing
 
@@ -929,8 +962,9 @@ each file). The app serves a byte-for-byte copy from `frontend/public/brand/`
 static site's folder and copy it over. Both sites render the horizontal
 lockup through `<svg><use href="…/logo-horizontal.svg#lockup">` so the
 file's `currentColor` follows the CSS `color` of its link (green in the
-header, white in the footer) with one asset; HTML emails open with
-`<FRONTEND_URL>/brand/logo-email.png`. `metadataBase` comes from
+header, white in the footer) with one asset; HTML emails close with
+`<FRONTEND_URL>/brand/logo-email.png`, 120 px wide, in the signature (U09).
+`metadataBase` comes from
 `NEXTAUTH_URL`, so Open Graph image URLs are absolute on a deployed app
 (Next 14 always uses `localhost` in `next dev`).
 

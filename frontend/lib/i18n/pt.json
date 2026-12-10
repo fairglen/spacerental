@@ -1,16 +1,17 @@
 {
   "brand": {
     "name": "FlowSpace",
-    "tagline": "Gabinetes profissionais"
+    "tagline": "Salas profissionais"
   },
   "hero": {
     "headline_start": "O seu espaço,",
     "headline_highlight": "no seu tempo.",
-    "description": "Gabinetes tranquilos e bem equipados para profissionais de saúde e bem-estar. Reserve à hora e trabalhe à sua maneira.",
+    "description": "Salas equipadas para profissionais de saúde e bem-estar. Reserve à hora e trabalhe à sua maneira.",
     "support": "Um espaço partilhado onde cada profissional mantém a sua autonomia e a sua forma de trabalhar.",
     "cta_primary": "Ver Espaços",
     "cta_primary_rooms": "Ver Salas",
     "cta_secondary": "Saber Mais",
+    "cta_visit": "Agendar visita",
     "benefit_booking": "Reserva online em segundos",
     "benefit_1": "Sem caução",
     "benefit_2": "Cancelamento até 24h antes",
@@ -31,7 +32,8 @@
     "pack_hours_unit": "{hours} horas",
     "pack_validity": "Válido {days} dias",
     "pack_prepaid_feature": "{hours}h pré-pagas",
-    "pack_savings": "Poupe {amount} face ao preço à hora",
+    "pack_per_hour": "{price}/hora",
+    "pack_per_hour_vs_payg": "{price}/hora · avulso: {payg}/hora",
     "best_value_badge": "Melhor valor",
     "loading": "A carregar preços…",
     "error": "Não foi possível carregar os packs.",
@@ -41,6 +43,8 @@
   "howItWorks": {
     "section_title": "Como Funciona",
     "section_description": "De zero a sala reservada em menos de 2 minutos.",
+    "visit_prompt": "Prefere conhecer o espaço antes de reservar?",
+    "visit_cta": "Agendar visita",
     "step_1_title": "Registe-se",
     "step_1_desc": "Crie a sua conta em segundos com o seu e-mail.",
     "step_2_title": "Escolha o espaço",
@@ -52,12 +56,14 @@
     "step_4_desc": "Receba as instruções de acesso e comece a trabalhar."
   },
   "valueProps": {
-    "privacy_title": "Privacidade Total",
-    "privacy_desc": "Cada sala é completamente isolada e insonorizada para sessões confidenciais.",
+    "equipped_title": "Salas Equipadas",
+    "equipped_desc": "Poltronas confortáveis, secretária e Wi-Fi. Tudo pronto para as suas sessões.",
     "booking_title": "Reserva Online",
     "booking_desc": "Reserve a sua sala em segundos, a qualquer hora, sem telefonemas.",
-    "flexibility_title": "Máxima Flexibilidade",
-    "flexibility_desc": "À hora ou com um pacote de horas pré-pagas. A escolha é sua."
+    "autonomy_title": "Total Autonomia",
+    "autonomy_desc": "Os seus horários, os seus clientes, a sua forma de trabalhar.",
+    "pricing_title": "Preços Flexíveis",
+    "pricing_desc": "À hora ou com um pacote de horas pré-pago. A escolha é sua."
   },
   "spaceCards": {
     "section_title": "Espaços Disponíveis",
@@ -95,12 +101,13 @@
   },
   "footer": {
     "my_bookings": "As minhas reservas",
-    "tagline": "Espaços profissionais por hora para profissionais de saúde e bem-estar.",
+    "tagline": "Salas profissionais por hora para profissionais de saúde e bem-estar.",
     "links_heading": "Links",
     "spaces": "Espaços",
     "rooms": "Salas",
     "how_it_works": "Como Funciona",
     "pricing": "Preços",
+    "visit": "Agendar visita",
     "help": "Ajuda",
     "sign_in": "Entrar",
     "contact_heading": "Contacto",
@@ -141,7 +148,7 @@
     "bank_title": "Banco de horas",
     "bank_available": "{hours} disponíveis",
     "bank_expiring": "{hours} expiram a {date}.",
-    "bank_expiring_date_format": "d 'de' MMM",
+    "bank_expiring_date_format": "d 'de' MMMM 'de' yyyy",
     "pending_title": "Pagamento pendente",
     "pending_note": "O pagamento não foi concluído. Retome-o ou cancele a compra.",
     "pending_resume": "Retomar pagamento",

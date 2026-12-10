@@ -84,6 +84,10 @@ class CheckoutSessionInfo:
     kind: str | None
     reference_id: str | None
     org_id: str | None
+    # The language the customer's UI was in when the session was created
+    # (U09), for the confirmation the completion sends. Absent on a session
+    # created before this field existed, or for a pack purchase.
+    locale: str | None = None
 
 
 @dataclass(frozen=True)
@@ -118,6 +122,7 @@ def _session_info(raw_session: dict) -> CheckoutSessionInfo:
         kind=metadata.get("kind"),
         reference_id=metadata.get("reference_id"),
         org_id=metadata.get("org_id"),
+        locale=metadata.get("locale"),
     )
 
 
@@ -175,13 +180,17 @@ class PaymentGateway(ABC):
         org_id: uuid.UUID,
         success_url: str | None = None,
         cancel_url: str | None = None,
+        locale: str | None = None,
     ) -> CheckoutSession:
         """Create a one-off payment session for `amount`.
 
         `org_id` rides along in the metadata so the webhook can scope its
         lookup to the paying tenant (CLAUDE.md §4). `success_url` and
         `cancel_url` override the configured landing pages for this one
-        session (K02: back to the booking page, not the dashboard).
+        session (K02: back to the booking page, not the dashboard). `locale`
+        is the language of the customer's UI; it rides in the metadata too,
+        because the confirmation email is sent by the webhook, long after the
+        customer's own request is gone (U09).
         """
 
     @abstractmethod
@@ -234,6 +243,7 @@ class StripeGateway(PaymentGateway):
         org_id: uuid.UUID,
         success_url: str | None = None,
         cancel_url: str | None = None,
+        locale: str | None = None,
     ) -> CheckoutSession:
         try:
             session = await self._client.v1.checkout.sessions.create_async(
@@ -246,6 +256,7 @@ class StripeGateway(PaymentGateway):
                         "kind": kind.value,
                         "reference_id": str(reference_id),
                         "org_id": str(org_id),
+                        **({"locale": locale} if locale else {}),
                     },
                     "line_items": [
                         {
@@ -352,6 +363,7 @@ class StubPaymentGateway(PaymentGateway):
         org_id: uuid.UUID,
         success_url: str | None = None,
         cancel_url: str | None = None,
+        locale: str | None = None,
     ) -> CheckoutSession:
         session_id = f"cs_stub_{reference_id.hex}"
         self.sessions[session_id] = {
@@ -361,6 +373,8 @@ class StubPaymentGateway(PaymentGateway):
             "kind": kind.value,
             "reference_id": str(reference_id),
             "org_id": str(org_id),
+            # Back in the completion payload's metadata, as Stripe returns it.
+            "locale": locale,
             # Where the stub page sends the payer afterwards (K02); the
             # gateway's defaults when the session asked for nothing.
             "success_url": success_url or self._success_url,

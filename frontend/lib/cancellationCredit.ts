@@ -31,12 +31,18 @@ export function cancellationCreditValidityDays(): number {
  * (confirmed) hourly, mixed or manual booking. null when nothing was paid —
  * an unpaid hold, a `package` booking (its hours go back the H02 way), or a
  * zero amount.
+ *
+ * U05: the rate is the booking's own — the price it was made at — so a
+ * 2-hour booking paid at 11 € reads "2 horas" after the price changes too.
+ * A list row carries it only when it differs from the room's current price,
+ * so a booking without one uses the room's: the same number, or (a row
+ * older than the column) what the backend itself falls back to.
  */
 export function creditHoursFor(booking: Booking): number | null {
   if (booking.payment_method === 'package') return null
   if (booking.status !== 'confirmed' && booking.status !== 'completed') return null
   if (isUnpaidHold(booking)) return null
-  const rate = booking.room?.hourly_rate
+  const rate = booking.hourly_rate ?? booking.room?.hourly_rate
   if (!rate || rate <= 0 || booking.total_amount <= 0) return null
   return Math.round((booking.total_amount / rate) * 100) / 100
 }

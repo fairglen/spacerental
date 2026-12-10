@@ -3,7 +3,8 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { Building2, MapPin } from 'lucide-react'
 import { useSingleSpace } from '@/lib/hooks/useSingleSpace'
-import { useT } from '@/lib/i18n'
+import { useLocale, useT } from '@/lib/i18n'
+import { amenityLabel, spaceDescription } from '@/lib/spaceText'
 import { Navbar } from '@/components/layout/Navbar'
 import { Footer } from '@/components/layout/Footer'
 import { SpaceRoomsSkeleton, SpaceRoomsView } from '@/components/spaces/SpaceRoomsView'
@@ -14,6 +15,7 @@ import type { Space } from '@/types'
 
 function SpacesList({ spaces }: { spaces: Space[] }) {
   const t = useT()
+  const [locale] = useLocale()
   return (
     <main className="min-h-screen bg-background">
       <div className="bg-white border-b border-border py-10">
@@ -36,10 +38,10 @@ function SpacesList({ spaces }: { spaces: Space[] }) {
                 </div>
               </CardHeader>
               <CardContent>
-                <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{space.description}</p>
+                <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{spaceDescription(space, locale)}</p>
                 <div className="flex flex-wrap gap-1 mb-4">
                   {space.amenities.slice(0, 4).map((a) => (
-                    <Badge key={a} variant="secondary" className="text-xs">{a}</Badge>
+                    <Badge key={a} variant="secondary" className="text-xs">{amenityLabel(a, locale)}</Badge>
                   ))}
                 </div>
                 <Link href={`/spaces/${space.id}`}>

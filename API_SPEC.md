@@ -28,6 +28,21 @@ response carries `Cache-Control`, by class (`backend/app/cache_headers.py`):
 
 ---
 
+## Language of the booking emails (U09)
+
+The booking confirmation and cancellation emails exist in Portuguese and
+English. No customer language is stored: `POST /bookings`,
+`POST /bookings/:id/checkout` and `DELETE /bookings/:id` read
+`Accept-Language` (the app's client sends its UI locale, `pt` or `en`;
+ranges and q-weights are honoured, anything unsupported or absent is
+Portuguese). A `package` booking and a cancellation are answered in that
+language at once; for a paid booking the language is stored in the Checkout
+Session's metadata (`locale`) and the webhook that confirms it sends the
+email in it. Emails caused by an operator (`/admin/bookings/**`) are
+Portuguese whatever the operator's browser says.
+
+---
+
 ## Request bounds
 
 Every request field is bounded, and input outside a bound is answered with
@@ -37,7 +52,7 @@ generous; they live in `backend/app/schemas/bounds.py`.
 | Field | Bound |
 |---|---|
 | Names (user, space, room, package) | 1 to 255 characters; a user's name may be empty |
-| `city`, `address`, `description` | 100, 500, 5000 characters |
+| `city`, `address`, `description`, `description_en` | 100, 500, 5000, 5000 characters |
 | `notes` (booking, series) | 2000 characters |
 | `amenities`, `images` | at most 50 entries; 100 and 500 characters each; images are `http(s)` URLs |
 | `color` | `#RRGGBB` |
@@ -49,8 +64,8 @@ generous; they live in `backend/app/schemas/bounds.py`.
 | Admin list `page` | 1 to 1000000 |
 
 No string may contain a NUL byte. On `PUT`, an omitted field is left as it is;
-an explicit `null` is accepted only for `description`, `address` and `city`,
-which it clears.
+an explicit `null` is accepted only for `description`, `description_en`,
+`address` and `city`, which it clears.
 
 ## Public Endpoints
 
@@ -82,6 +97,40 @@ Throttled tightly (`RATE_LIMIT_SUPPORT_*`, default 5/hour per client) → `429`.
 Response `201`: `{ request: { id, reference, status, created_at } }` — never the
 message: a public endpoint does not reflect what it was sent.
 
+### POST /support/visit-requests
+"Agendar visita / Book a visit" (U08): someone asks to see the space before
+booking. The help form's plumbing — public, a Bearer token optional and a
+present-but-invalid one a `401`, the same `RATE_LIMIT_SUPPORT_*` budget
+**shared** with `POST /support/requests`, the same honeypot.
+Body: `{ name (2–120, one line), email, phone (digits with + ( ) . / - and
+spaces; 6–15 digits), profession (2–120, one line), preferred_days?:
+("monday" … "sunday")[], preferred_times?: ("morning" | "afternoon" |
+"evening")[], message? (≤ 2000), consent: true, locale?: "pt" | "en"
+(default "pt"), context?, website? }`
+- `consent` must be `true`; anything else is a `422`.
+- `preferred_times` are the parts of the day inside 08:00–22:00: morning
+  08:00–12:00, afternoon 12:00–18:00, evening 18:00–22:00. No day or time
+  chosen means "no preference".
+- `email` is IGNORED for a signed-in customer, whose account address is used.
+- `context` and `website` are the help form's (whitelist; honeypot).
+Stores a `support_requests` row — no table of its own: category `other`,
+status `new`, `org_id` resolved as for the help form, `message` = a readable
+Portuguese summary of every answer ("Pedido de visita …"), and `context` =
+the browser context plus `kind: "visit"` and the structured answers under
+`visit` (`name`, `phone`, `profession`, `preferred_days`, `preferred_times`,
+`message`, `locale`, `consent_at`). The admin inbox (`GET
+/admin/support/requests`) therefore lists it like any other request.
+Sends two emails: the inbox copy to `SUPPORT_INBOX_EMAIL` with `Reply-To` =
+the visitor, subject `[Visita] <nome> — #<reference>`, every answer and a
+link to `/admin/support/<id>`; and the visitor's confirmation, written in
+`locale`, with `Reply-To` = the inbox, subject `[FlowSpace] Recebemos o seu
+pedido de visita #<reference>` / `[FlowSpace] We received your visit request
+#<reference>`: what happens next, the days and times asked for, the message
+quoted (escaped) and the note that the first reservation requires a contract.
+A mail failure does not lose the request; the honeypot sends nothing.
+Response `201`: `{ request: { id, reference, status, created_at } }` — the
+help form's receipt; never the answers.
+
 ### GET /spaces
 List all active spaces (public). Each space carries its location: `address`,
 `postal_code`, `city`, `latitude`, `longitude` (any of them may be `null`).
@@ -99,6 +148,10 @@ Each room carries `availability_rules: [{ day_of_week, open_time, close_time }]`
 (V06): its active opening windows, weekday 0 = Monday, times in UTC like every
 rule (R01). "Onde estamos" derives the space's hours from their union. The
 list endpoint (`GET /spaces`) does not load rooms.
+Each room's `hourly_rate` is the price a booking in it is charged at **now**
+(U05): the organisation's avulso price when it has one (the same in every
+room, `PUT /admin/pricing`), the room's own rate otherwise. No client needs a
+second source for the single-hour price.
 
 ### GET /rooms/:id/availability
 Query: `?date=YYYY-MM-DD` — the SPACE's local date (R01) — or, since P1.4,
@@ -230,7 +283,10 @@ Response: `{ bookings: Booking[] }` — **list rows** (P2.2): `room` is a
 summary `{ id, space_id, name, hourly_rate }`, the null optionals `notes`,
 `hold_expires_at`, `recurrence_rule_id`, `user` (and `admin_note` on the
 operator lists) are omitted rather than sent as `null`, `updated_at` is not
-sent, and `access_code` is always present (`null` = no code). A single booking
+sent, and `access_code` is always present (`null` = no code). A row carries
+its own `hourly_rate` (U05) only when it is not the room summary's — a booking
+made before a price change; read it as `booking.hourly_rate ??
+booking.room.hourly_rate`. A single booking
 (`POST /bookings`, `/checkout`, the admin detail) carries the whole `Room`
 and every field. Lapsed unpaid holds are reconciled by a sweeper every
 `HOLD_SWEEP_INTERVAL_SECONDS` (default 60); this read still flips the
@@ -238,8 +294,12 @@ caller's own lapsed holds if the sweeper has not yet, and writes nothing
 otherwise.
 
 ### POST /bookings
-Create a booking. `payment_method` selects how it is paid for and therefore
-what comes back:
+Create a booking. The price of an hour is the room's `hourly_rate` as
+`GET /spaces/:id` shows it (U05: the organisation's avulso price, or the
+room's own while the organisation has none); it is copied to the booking's
+`hourly_rate` and never read again from the room, so a later price change
+does not touch the booking. `payment_method` selects how it is paid for and
+therefore what comes back:
 
 - `hourly` (default) — the booking is `pending` and `checkout_url` points at the
   Checkout Session that will confirm it via webhook.
@@ -301,7 +361,9 @@ all of an `hourly` or `manual` one, the paid hours of a `mixed` one — comes
 back as hours in the customer's bank, never as a refund: one
 `UserPackagePurchase` with `source: "cancellation_credit"`, `package: null`,
 `source_booking_id` = the booking, `hours_total = hours_remaining =
-total_amount / room.hourly_rate` (to 0.01), `amount_paid = total_amount` (so
+total_amount / booking.hourly_rate` (to 0.01; the price the booking was made
+at, U05 — a 2-hour booking paid at 11 € is 2 hours of credit whatever an hour
+costs on the day it is cancelled), `amount_paid = total_amount` (so
 money reports still add up), and `expires_at` = now +
 `CANCELLATION_CREDIT_VALIDITY_DAYS` (default 365). Only a `confirmed` or
 `completed` booking with `total_amount > 0` is credited: an unpaid hold, an
@@ -562,7 +624,13 @@ All spaces for admin's org.
 
 ### POST /admin/spaces
 Create a space.
-Body: `{ name, description?, address?, city?, postal_code?, latitude?, longitude?, timezone?, images?, amenities? }`
+Body: `{ name, description?, description_en?, address?, city?, postal_code?, latitude?, longitude?, timezone?, images?, amenities? }`
+
+`description_en` (U04) is the description in English, shown to a customer
+who reads the app in English; `null` or omitted, the app shows `description`.
+`PUT /admin/spaces/:id` accepts it too. `amenities` are free text in
+Portuguese; the app has English names for the tags it writes itself
+(`frontend/lib/spaceText.ts`) and shows any other tag as typed.
 
 `timezone` (R01) is an IANA zone name (`Europe/Lisbon` by default; 422 for a
 name the backend cannot resolve): the clock every room's availability rules
@@ -654,7 +722,11 @@ never build these URLs: they arrive ready-made in `photos`.
 
 ### POST /admin/spaces/:id/rooms
 Add a room to a space.
-Body: `{ name, description, capacity, hourly_rate, color, amenities?, images? }`
+Body: `{ name, description, capacity, hourly_rate?, color, amenities?, images? }`
+`hourly_rate` (U05): once the organisation has an avulso price
+(`PUT /admin/pricing`) the room takes it — leave the field out; a different
+value is `409`. While the organisation has none the field is required (`422`
+without it) and is that room's own price, as before.
 `description` is the operator's **internal note** since V03 ("Notas internas
 (não visíveis ao cliente)" in the admin): it is still returned by the public
 room endpoints for compatibility but no customer screen renders it — the
@@ -682,6 +754,9 @@ not while bookings still hold future slots in it: then **409** with
 customer_email, customer_name }] }` (soonest first, at most 20; `total` is the
 true count) and the room stays active. Move or cancel them first.
 `is_active: true` is always accepted.
+`hourly_rate` (U05) can only be changed while the organisation has no avulso
+price; once it has one, a value other than that price is `409` — the price is
+edited for every room at once with `PUT /admin/pricing`.
 
 ### POST /admin/rooms/:id/availability
 Set availability rules for a room.
@@ -722,7 +797,8 @@ notes? }`. The customer must be a member of `org_id` and the room in it (else
 `404`); the same validity and conflict checks as a customer booking (`400`,
 `409`), but no 24h rule. Created `confirmed` with `payment_method: "manual"`,
 an access code and the confirmation email. `total_amount` is the slot's value
-for the record; nothing is charged. Response `201`: `{ booking: AdminBooking }`.
+for the record — at the same single price a customer would pay (U05), kept on
+the booking as `hourly_rate`; nothing is charged. Response `201`: `{ booking: AdminBooking }`.
 
 ### POST /admin/bookings/:id/mark-paid
 Body: `{ reason }` (required). A `pending` or `expired` `hourly`/`mixed` hold
@@ -896,6 +972,36 @@ List packages for this org.
 Create a package.
 Body: `{ name, hours, price, validity_days }`
 
+### GET /admin/pricing · PUT /admin/pricing
+The avulso (pay-as-you-go) price of one hour, one per organisation (U05) —
+what a booking costs when no pack pays for it, in every room. Admins and the
+owner, like the pack prices.
+
+`GET` → `{ pricing: { hourly_rate, currency, room_rates } }`. `hourly_rate`
+is a decimal string (`"15.00"`) or `null` while the organisation has no single
+price; then each room still charges its own rate and `room_rates` lists the
+distinct ones, lowest first (`["12.00", "15.00", "18.00"]`). With a price set,
+`room_rates` is just that price. `currency` is the one every charge is made
+in (`STRIPE_CURRENCY`, `"EUR"`).
+
+`PUT` body `{ hourly_rate }` — positive, at most two decimals, below
+100 000 000; anything else (`0`, a negative, `12.345`, text, `null`) is `422`.
+Answers like `GET`. It applies to bookings made from then on and to every
+price the app shows (each room's `hourly_rate`). Nothing that exists is
+repriced: a booking keeps its `total_amount` and the `hourly_rate` it was
+made at (an unpaid hold is still paid at the amount its Checkout was opened
+for; a cancellation credit is computed with the booking's own price), a
+purchased pack its hours and `amount_paid`. Audited on the organisation as
+`pricing.update` with the price before and after
+(`GET /admin/audit?entity_type=organization`). There is no way back to
+"no price": per-room prices end with the first `PUT`.
+
+The rooms' own `hourly_rate` column is kept equal to the price in the same
+transaction — only for the release before U05, which reads nothing else
+(a rolled-back deploy must keep charging what the operator last set).
+Migration `0024_payg_hourly_rate` seeds the price from the rooms where they
+all agree and leaves it `null` where they differ.
+
 ---
 
 ## Data Types
@@ -906,6 +1012,7 @@ type Space = {
   org_id: string
   name: string
   description: string
+  description_en: string | null   // the description in English (U04); null = show `description`
   address: string | null
   city: string | null
   postal_code: string | null
@@ -939,6 +1046,8 @@ type Room = {
   name: string
   description: string          // operator's internal note (V03); not rendered to customers
   capacity: number
+  // What an hour in this room costs now (U05): the organisation's avulso
+  // price when it has one, the room's own rate otherwise.
   hourly_rate: number
   images: string[]
   availability_rules?: { day_of_week: number; open_time: string; close_time: string }[]  // on GET /spaces/:id (V06)
@@ -958,6 +1067,10 @@ type Booking = {
   // `hourly`/`mixed`: the money charged. `package`: the slot's value (nothing
   // was charged; the pack was paid for earlier). Revenue sums hourly + mixed.
   total_amount: number
+  // The price of one hour when the booking was made (U05); a cancellation
+  // credit is computed with it. null only on a row written by a release
+  // older than U05. Absent from a list row when it equals `room.hourly_rate`.
+  hourly_rate?: number | null
   // Hours paid with the linked pack: 0 for `hourly`, the whole duration for
   // `package`, strictly in between for `mixed`. Fixed at creation.
   package_hours_used: number

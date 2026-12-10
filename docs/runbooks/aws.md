@@ -20,8 +20,9 @@ CloudWatch: logs (/spacerental/prod), disk/memory metrics, alarms → your email
 ```
 
 Files: `docker-compose.prod.yml` (+ `docker-compose.prod.awslogs.yml`),
-`deploy/` (Caddyfile, `deploy.sh`, `backup.sh`, `restore.sh`, the backup
-timer, `cloud-init.yaml`), `.env.production.example`, `infra/bootstrap`,
+`deploy/` (Caddyfile, `maintenance/index.html`, `deploy.sh`, `backup.sh`,
+`restore.sh`, the backup timer, `cloud-init.yaml`),
+`.env.production.example`, `infra/bootstrap`,
 `infra/prod`, `.github/workflows/infra.yml`, `.github/workflows/deploy.yml`.
 
 Tools on your laptop: `aws` (CLI v2), `terraform` ≥ 1.10, `gh`, `jq`,
@@ -299,7 +300,9 @@ docker compose -f docker-compose.prod.yml -f docker-compose.prod.awslogs.yml exe
 It creates the organisation `flowspace` (the slug `CUSTOMER_ENROLLMENT_ORG_SLUG`
 names), the space with the site's address and hours, the three rooms
 (`Sala Calma` 12 €, `Sala Brisa` 15 €, `Sala Névoa` 18 €; `--room
-"Nome:preço"` to change them), the pack (`Pack 10 horas`; `--pack
+"Nome:preço"` to change them — rooms all given the same price make it the
+organisation's avulso price, edited afterwards in Admin → Pacotes; different
+prices leave it unset until an admin sets one there, U05), the pack (`Pack 10 horas`; `--pack
 "Nome:horas:preço:dias"`), and your admin account without a password, and
 **prints the "Defina a sua password" link** (valid 60 minutes; with
 `EMAIL_MODE=live` it is emailed too). Running it again changes nothing.
@@ -472,6 +475,28 @@ Each `.env` change: edit `.env.production`, `put-parameter` (2.4), then
   quiet hour — the stack is `restart: unless-stopped` and comes back by
   itself. Application dependencies: Dependabot's PRs, once merged, deploy
   themselves like any other merge.
+- **Maintenance page (U02):** whenever the app behind Caddy is unreachable
+  — in every deploy, from the old containers stopping to the new ones
+  answering; during the restore drill above; if the frontend is down —
+  Caddy answers **503 with `Retry-After: 120`** instead of its empty 502:
+  `deploy/maintenance/index.html` to a browser (one static file, Portuguese
+  and English, nothing to fetch, reloads itself every 30 s), a short JSON
+  or plain-text body to the app's own requests. Nothing to switch on or
+  off: it is Caddy's error handler for the proxy (`handle_errors` in
+  `deploy/Caddyfile`), so it starts and ends with the outage, and an answer
+  the app itself gives is never replaced. The page is mounted from
+  `/srv/spacerental/deploy/maintenance/`; change it in the repository and
+  the next deploy installs it, live at once. To look at it, open the file
+  in a browser; to see it served, watch a deploy:
+
+  ```bash
+  while sleep 1; do curl -s -o /dev/null -H 'Accept: text/html' -w '%{http_code} %header{retry-after}\n' https://app.flowspace.pt/; done
+  # 200 … 503 120 … 200
+  ```
+
+  Caddy logs an error it handles at debug level, so its stream no longer
+  carries one line per failed request while the app is away; `docker
+  compose … ps` and the `frontend`/`backend` streams say why it is.
 - **Rollback:** a deploy whose containers do not get healthy within 120 s
   rolls itself back to the previous release (E14): the job goes red with
   "the host rolled back to `<sha>`" in its summary, the site keeps serving,

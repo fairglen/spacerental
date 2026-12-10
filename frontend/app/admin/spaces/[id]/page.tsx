@@ -24,12 +24,14 @@ import { SpaceLocationFields } from '@/components/admin/SpaceLocationFields'
 import { RoomActiveDialog, roomInUseOf } from '@/components/admin/RoomActiveDialog'
 import { locationDefaults, locationFormShape, locationPayload, refineCoordinatePair, type LocationFormValues } from '@/lib/spaceLocationForm'
 import { formatCurrency } from '@/lib/utils'
+import { pricingQueryKey } from '@/lib/admin/paygPrice'
 import { detailOf } from '@/lib/httpError'
 import type { Room, Space } from '@/types'
 
 const schema = z.object({
   name: z.string().min(2, 'Nome obrigatório'),
   description: z.string(),
+  description_en: z.string(),
   address: z.string(),
   city: z.string(),
   timezone: z.string().min(1, 'Fuso horário obrigatório'),
@@ -50,6 +52,7 @@ function toForm(space: Space): FormValues {
   return {
     name: space.name,
     description: space.description ?? '',
+    description_en: space.description_en ?? '',
     address: space.address ?? '',
     city: space.city ?? '',
     timezone: space.timezone ?? 'Europe/Lisbon',
@@ -80,6 +83,10 @@ function SpaceDetail({ spaceId }: { spaceId: string }) {
   const [toggling, setToggling] = useState<Room | null>(null)
   const roomForm = useForm<RoomInput, unknown, RoomValues>({ resolver: zodResolver(roomSchema), defaultValues: { name: '', hourly_rate: 11, capacity: 1 } })
   const [showNewRoom, setShowNewRoom] = useState(false)
+  // U05: with an avulso price a new room takes it; only an organisation
+  // without one (rooms priced one by one) types the room's own.
+  const { data: pricing } = useQuery({ queryKey: pricingQueryKey(currentOrgId), queryFn: () => adminApi.getPricing(api), enabled })
+  const ownPrice = pricing !== undefined && pricing.hourly_rate === null
 
   const toggleRoom = useMutation({
     mutationFn: ({ room, is_active }: { room: Room; is_active: boolean }) => adminApi.updateRoom(room.id, { is_active }, api),
@@ -91,7 +98,7 @@ function SpaceDetail({ spaceId }: { spaceId: string }) {
     onError: (err) => toast({ title: 'Não foi possível duplicar a sala.', description: detailOf(err), variant: 'error' }),
   })
   const createRoom = useMutation({
-    mutationFn: (values: RoomValues) => adminApi.createRoom(spaceId, { ...values, amenities: [], images: [] } as Partial<Room>, api),
+    mutationFn: ({ hourly_rate, ...values }: RoomValues) => adminApi.createRoom(spaceId, { ...values, ...(ownPrice ? { hourly_rate } : {}), amenities: [], images: [] } as Partial<Room>, api),
     onSuccess: async (room) => {
       toast({ title: `${room.name} criada.`, variant: 'success' })
       roomForm.reset({ name: '', hourly_rate: 11, capacity: 1 })
@@ -123,6 +130,7 @@ function SpaceDetail({ spaceId }: { spaceId: string }) {
             name: values.name,
             // Blank clears a stored value: the API takes an explicit null.
             description: values.description.trim() || null,
+            description_en: values.description_en.trim() || null,
             address: values.address.trim() || null,
             city: values.city.trim() || null,
             timezone: values.timezone,
@@ -141,6 +149,9 @@ function SpaceDetail({ spaceId }: { spaceId: string }) {
           </FormField>
           <FormField id="description" label="Descrição" full>
             <Textarea id="description" rows={3} {...form.register('description')} />
+          </FormField>
+          <FormField id="description_en" label="Descrição em inglês" hint="Para quem lê o site em inglês. Em branco, mostra-se a descrição em português." full>
+            <Textarea id="description_en" rows={3} {...form.register('description_en')} />
           </FormField>
         </FormSection>
         <FormSection title="Localização" description="A morada e o ponto no mapa; o fuso horário é o relógio do horário de funcionamento (R01).">
@@ -191,9 +202,17 @@ function SpaceDetail({ spaceId }: { spaceId: string }) {
               <FormField id="room-name" label="Nome" error={roomForm.formState.errors.name?.message}>
                 <Input id="room-name" {...roomForm.register('name')} placeholder="ex: Sala Calma" />
               </FormField>
-              <FormField id="room-rate" label="€/hora" error={roomForm.formState.errors.hourly_rate?.message}>
-                <Input id="room-rate" type="number" step="0.01" {...roomForm.register('hourly_rate')} />
-              </FormField>
+              {ownPrice ? (
+                <FormField id="room-rate" label="€/hora" error={roomForm.formState.errors.hourly_rate?.message}>
+                  <Input id="room-rate" type="number" step="0.01" {...roomForm.register('hourly_rate')} />
+                </FormField>
+              ) : (
+                <div data-testid="new-room-price">
+                  <p className="text-sm font-medium text-foreground">€/hora</p>
+                  <p className="mt-1 flex h-10 items-center text-sm text-foreground">{pricing?.hourly_rate != null ? formatCurrency(pricing.hourly_rate) : '…'}</p>
+                  <p className="text-xs text-muted-foreground">Preço avulso, igual em todas as salas. Altera-se em <Link href="/admin/packages" className="underline">Pacotes</Link>.</p>
+                </div>
+              )}
               <FormField id="room-capacity" label="Lotação" error={roomForm.formState.errors.capacity?.message}>
                 <Input id="room-capacity" type="number" {...roomForm.register('capacity')} />
               </FormField>

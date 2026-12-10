@@ -58,7 +58,8 @@ test('two packs form one bank: a 12h day draws on both, the balance shows what i
     await own.goto('/dashboard/packages')
     const bank = own.getByRole('region', { name: /Banco de horas/i })
     await expect(bank).toContainText('8h disponíveis', { timeout: 15000 })
-    await expect(bank).toContainText(/8h expiram a \d+ de \w+\./)
+    // U01: the full month and the year. `\S+`, not `\w+`: "março" is not all \w.
+    await expect(bank).toContainText(/8h expiram a \d+ de \S+ de \d{4}\./)
     await expect(own.getByText('0h restantes de 5h')).toBeVisible()
     await expect(own.getByText('8h restantes de 15h')).toBeVisible()
   } finally {

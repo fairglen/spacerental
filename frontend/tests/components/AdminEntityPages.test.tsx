@@ -44,7 +44,7 @@ vi.mock('@/lib/api', () => ({
     getPurchase: vi.fn(), deletePurchase: vi.fn(),
     getSupportRequest: vi.fn(), updateSupportRequestDetail: vi.fn(), deleteSupportRequest: vi.fn(),
     getAudit: vi.fn(), getUsers: vi.fn(),
-    getOrganization: vi.fn(), updateOrganization: vi.fn(),
+    getOrganization: vi.fn(), updateOrganization: vi.fn(), getPricing: vi.fn(), createRoom: vi.fn(),
     uploadPhoto: vi.fn(), deletePhoto: vi.fn(), reorderPhotos: vi.fn(),
   },
 }))
@@ -78,6 +78,9 @@ beforeEach(() => {
   vi.mocked(adminApi.getSpaces).mockResolvedValue([{ ...space, rooms: [room] }])
   vi.mocked(adminApi.getHistory).mockResolvedValue({ actions: [], total: 0, page: 1, page_size: 20 })
   vi.mocked(adminApi.getPackages).mockResolvedValue([])
+  // U05: no avulso price unless a test says so — rooms priced one by one,
+  // as every test below was written.
+  vi.mocked(adminApi.getPricing).mockResolvedValue({ hourly_rate: null, currency: 'EUR', room_rates: [11] })
 })
 
 describe('Salas', () => {
@@ -405,6 +408,88 @@ describe('Definições', () => {
   })
 })
 
+// U05: one avulso price for the whole organisation, edited in Pacotes.
+describe('Preço avulso nas salas (U05)', () => {
+  const detail = { room, space, rules: [], blocks: [], photo_count: 0, bookings: { total: 0, upcoming: 0 } }
+
+  it('with an organisation price the room shows it read-only, points to Pacotes and never sends a price', async () => {
+    nav.params = { id: 'r-1' }
+    vi.mocked(adminApi.getPricing).mockResolvedValue({ hourly_rate: 15, currency: 'EUR', room_rates: [15] })
+    vi.mocked(adminApi.getRoom).mockResolvedValue({ ...detail, room: { ...room, hourly_rate: 15 } })
+    vi.mocked(adminApi.updateRoom).mockResolvedValue(room)
+    const user = userEvent.setup()
+    renderPage(<AdminRoomPage />)
+    await screen.findByRole('heading', { level: 1, name: /Sala A/ })
+    const price = screen.getByLabelText('€/hora')
+    await waitFor(() => expect(price).toHaveValue(15))
+    expect(price).toHaveAttribute('readonly')
+    const note = await screen.findByText(/É o preço avulso, igual em todas as salas/)
+    expect(within(note).getByRole('link', { name: 'Pacotes' })).toHaveAttribute('href', '/admin/packages')
+
+    await user.clear(screen.getByLabelText('Lotação'))
+    await user.type(screen.getByLabelText('Lotação'), '6')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(adminApi.updateRoom).toHaveBeenCalled())
+    const body = vi.mocked(adminApi.updateRoom).mock.calls[0][1]
+    expect(body).toMatchObject({ capacity: 6 })
+    expect(body).not.toHaveProperty('hourly_rate')
+  })
+
+  it('without one the room keeps its own editable price and sends it', async () => {
+    nav.params = { id: 'r-1' }
+    vi.mocked(adminApi.getRoom).mockResolvedValue(detail)
+    vi.mocked(adminApi.updateRoom).mockResolvedValue(room)
+    const user = userEvent.setup()
+    renderPage(<AdminRoomPage />)
+    await screen.findByRole('heading', { level: 1, name: /Sala A/ })
+    const price = screen.getByLabelText('€/hora')
+    await waitFor(() => expect(price).toHaveValue(11))
+    await waitFor(() => expect(price).not.toHaveAttribute('readonly'))
+    expect(screen.queryByText(/É o preço avulso/)).not.toBeInTheDocument()
+    await user.clear(price)
+    await user.type(price, '12.5')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(adminApi.updateRoom).toHaveBeenCalledWith('r-1', expect.objectContaining({ hourly_rate: 12.5 }), expect.anything()))
+  })
+
+  it('"Nova sala" states the organisation price instead of asking for one', async () => {
+    nav.params = { id: 's-1' }
+    vi.mocked(adminApi.getPricing).mockResolvedValue({ hourly_rate: 15, currency: 'EUR', room_rates: [15] })
+    vi.mocked(adminApi.getSpace).mockResolvedValue({ space: { ...space, rooms: [] }, photo_count: 0, bookings: { total: 0, upcoming: 0 } })
+    vi.mocked(adminApi.createRoom).mockResolvedValue({ ...room, name: 'Sala Nova', hourly_rate: 15 })
+    const user = userEvent.setup()
+    renderPage(<AdminSpacePage />)
+    await screen.findByRole('heading', { level: 1, name: /Espaço Calmo/ })
+    await user.click(screen.getByRole('button', { name: 'Nova sala' }))
+    const form = screen.getByRole('form', { name: 'Nova sala' })
+    await waitFor(() => expect(within(form).getByTestId('new-room-price')).toHaveTextContent(/15,00\s€/))
+    expect(within(form).queryByLabelText('€/hora')).not.toBeInTheDocument()
+    await user.type(within(form).getByLabelText('Nome'), 'Sala Nova')
+    await user.click(within(form).getByRole('button', { name: 'Criar sala' }))
+    await waitFor(() => expect(adminApi.createRoom).toHaveBeenCalled())
+    const body = vi.mocked(adminApi.createRoom).mock.calls[0][1]
+    expect(body).toMatchObject({ name: 'Sala Nova', capacity: 1 })
+    expect(body).not.toHaveProperty('hourly_rate')
+  })
+
+  it('"Nova sala" still asks for the price while the organisation has none', async () => {
+    nav.params = { id: 's-1' }
+    vi.mocked(adminApi.getSpace).mockResolvedValue({ space: { ...space, rooms: [] }, photo_count: 0, bookings: { total: 0, upcoming: 0 } })
+    vi.mocked(adminApi.createRoom).mockResolvedValue({ ...room, name: 'Sala Nova' })
+    const user = userEvent.setup()
+    renderPage(<AdminSpacePage />)
+    await screen.findByRole('heading', { level: 1, name: /Espaço Calmo/ })
+    await user.click(screen.getByRole('button', { name: 'Nova sala' }))
+    const form = screen.getByRole('form', { name: 'Nova sala' })
+    const price = await within(form).findByLabelText('€/hora')
+    await user.type(within(form).getByLabelText('Nome'), 'Sala Nova')
+    await user.clear(price)
+    await user.type(price, '9.5')
+    await user.click(within(form).getByRole('button', { name: 'Criar sala' }))
+    await waitFor(() => expect(adminApi.createRoom).toHaveBeenCalledWith('s-1', expect.objectContaining({ name: 'Sala Nova', hourly_rate: 9.5 }), expect.anything()))
+  })
+})
+
 // Review on #65: blank clears a stored value; forms speak the space's clock.
 describe('Review on #65 — clearing fields and the space clock', () => {
   it('a blank room description is sent as null, not omitted', async () => {
@@ -432,6 +517,25 @@ describe('Review on #65 — clearing fields and the space clock', () => {
     await user.clear(screen.getByLabelText('Descrição'))
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(adminApi.updateSpace).toHaveBeenCalledWith('s-1', expect.objectContaining({ description: null, address: 'Rua', city: 'Lisboa' }), expect.anything()))
+  })
+
+  // U04: the description has an English twin; blank means "show the Portuguese one".
+  it('the space page loads the English description, saves an edit and sends a blank one as null', async () => {
+    nav.params = { id: 's-1' }
+    vi.mocked(adminApi.getSpace).mockResolvedValue({ space: { ...space, description: 'Salas equipadas.', description_en: 'Fully equipped rooms.', address: 'Rua', city: 'Lisboa', rooms: [] }, photo_count: 0, bookings: { total: 0, upcoming: 0 } })
+    vi.mocked(adminApi.updateSpace).mockResolvedValue(space)
+    const user = userEvent.setup()
+    renderPage(<AdminSpacePage />)
+    await screen.findByRole('heading', { level: 1, name: /Espaço Calmo/ })
+    const english = screen.getByLabelText('Descrição em inglês')
+    await waitFor(() => expect(english).toHaveValue('Fully equipped rooms.'))
+    await user.clear(english)
+    await user.type(english, 'Equipped rooms.')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(adminApi.updateSpace).toHaveBeenLastCalledWith('s-1', expect.objectContaining({ description: 'Salas equipadas.', description_en: 'Equipped rooms.' }), expect.anything()))
+    await user.clear(screen.getByLabelText('Descrição em inglês'))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(adminApi.updateSpace).toHaveBeenLastCalledWith('s-1', expect.objectContaining({ description_en: null }), expect.anything()))
   })
 
   it('a customer without a name can still be saved; a blank name is null', async () => {

@@ -14,11 +14,13 @@ from sqlalchemy import (
     Text,
     Time,
     func,
+    select,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.database import Base
+from app.models.organization import Organization
 
 
 class Space(Base):
@@ -43,6 +45,9 @@ class Space(Base):
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The same text in English (U04), shown when the customer reads the app
+    # in English; NULL falls back to `description`.
+    description_en: Mapped[str | None] = mapped_column(Text, nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     city: Mapped[str | None] = mapped_column(String(100), nullable=True)
     postal_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -82,7 +87,7 @@ class Space(Base):
         onupdate=func.now(),
     )
 
-    organization: Mapped["Organization"] = relationship(  # noqa: F821
+    organization: Mapped["Organization"] = relationship(
         "Organization", back_populates="spaces", lazy="noload"
     )
     # passive_deletes: the FK's ON DELETE CASCADE removes the rooms when a
@@ -114,7 +119,25 @@ class Room(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    # The room's own price. Since U05 it is what an hour costs only while the
+    # organisation has no avulso price (`organizations.payg_hourly_rate` is
+    # NULL); once that is set every room's copy is kept equal to it, for the
+    # release before U05, which reads nothing else (CLAUDE.md §6.5, E14).
     hourly_rate: Mapped[decimal.Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    # U05: what an hour in this room costs right now — the organisation's
+    # avulso price when it has one, the room's own rate otherwise. The one
+    # place that decides it: every charge and every payload reads THIS
+    # (`RoomOut.hourly_rate` is filled from it), so no screen can show a
+    # price the booking is not charged at. Loaded with the row, like a column.
+    effective_hourly_rate: Mapped[decimal.Decimal] = column_property(
+        func.coalesce(
+            select(Organization.payg_hourly_rate)
+            .where(Organization.id == org_id)
+            .correlate_except(Organization)
+            .scalar_subquery(),
+            hourly_rate,
+        )
+    )
     images: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, default=list, server_default="{}"
     )
@@ -146,9 +169,7 @@ class Room(Base):
     )
 
     space: Mapped["Space"] = relationship("Space", back_populates="rooms", lazy="noload")
-    organization: Mapped["Organization"] = relationship(  # noqa: F821
-        "Organization", lazy="noload"
-    )
+    organization: Mapped["Organization"] = relationship("Organization", lazy="noload")
     availability_rules: Mapped[list["AvailabilityRule"]] = relationship(
         "AvailabilityRule", back_populates="room", lazy="noload", passive_deletes=True
     )

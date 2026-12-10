@@ -1,20 +1,25 @@
-fastapi==0.162.5
-uvicorn[standard]==0.54.0
-sqlalchemy[asyncio]==2.1.8
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0
 alembic==1.20.1
-pydantic==2.14.3
-pydantic-settings==2.16.2
+pydantic==2.14.4
+pydantic-settings==2.16.4
 python-jose[cryptography]==3.5.0
+# Pinned below 51: from 51.0 Fernet rejects a standard-base64 key (`+`, `/`),
+# which is what production's ACCESS_PIN_KEY is — an unpinned 51.0.1 crashed
+# the backend at startup on the 2026-12-08 deploy. Lift this only after the
+# key in /spacerental/prod/env is re-encoded url-safe (docs/runbooks/nuki.md).
+cryptography==50.0.2
 argon2-cffi==25.1.0
-email-validator==2.3.0
-httpx==0.28.1
-python-multipart==0.0.33
+email-validator==2.4.0
+httpx==0.29.0
+python-multipart==0.0.34
 # Image validation and processing for uploaded room/space photos (C14).
 pillow==13.0.0
-stripe==17.0.0
+stripe==17.1.0
 # E18: MEDIA_STORAGE=s3 — the only AWS SDK use, inside app/media.py.
-boto3==1.44.2
+boto3==1.44.19
 # P2.3: the JSON renderer (ORJSONResponse) — the performance work's one new runtime dependency.
 orjson==3.13.0
 tzdata==2026.6

@@ -58,6 +58,7 @@ async def admin_create_space(
         org_id=org_id,
         name=body.name,
         description=body.description,
+        description_en=body.description_en,
         address=body.address,
         city=body.city,
         postal_code=body.postal_code,

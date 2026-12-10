@@ -14,7 +14,12 @@
 #      is a distinct client;
 #   5. a Stripe webhook signed with the stack's secret reaches the API with
 #      its raw body intact — it fails on the unknown session, never on the
-#      signature — and a wrong secret is refused.
+#      signature — and a wrong secret is refused;
+#   6. deploy/deploy.sh on this stack: a healthy deploy, a broken release
+#      that rolls back by itself (E14), image retention (E13);
+#   7. the maintenance answer (U02): during a deploy, and whenever the app is
+#      unreachable, Caddy answers 503 with Retry-After — the static page to a
+#      browser, a few bytes to everything else — never its bare 502.
 # scripts/tests/backup-restore.sh then runs against the same stack (E06).
 #
 #   scripts/tests/prod-stack.sh            # up, test, down
@@ -377,9 +382,32 @@ check "the frontend runs the aaaaaaa image again" "$(frontend_image)" "$REG/spac
 check "CURRENT_SHA is still aaaaaaa" "$(cat "$WORK/CURRENT_SHA")" aaaaaaa
 check "the site answers after the rollback" "$(status_of -o /dev/null "$HEALTH")" 200
 
-echo "── 9. a third release: the host keeps this one and the previous one, the broken one's images go (E13)"
+echo "── 9. a third release: the host keeps this one and the previous one, the broken one's images go (E13); what a visitor gets meanwhile (U02)"
+# U02: a browser asking for the landing page about three times a second,
+# from before this deploy until after it — one "status curl-exit retry-after"
+# line per request. The deploy replaces the backend and the frontend; Caddy
+# is not part of it and must be the one answering throughout. curl's exit
+# code tells a refused connection (7: nobody listening) from a request a
+# busy runner did not finish in time (28), which is not what this measures.
+caddy_container() { docker inspect --format '{{.Id}} started {{.State.StartedAt}}' "$(compose ps -q caddy)"; }
+VISITORS="$WORK/visitors.log"
+sample_visitors() {
+  # Bounded (some ten minutes), so a run that aborts in the deploy below
+  # cannot leave the loop behind for good.
+  for _ in $(seq 1 1500); do
+    [ ! -e "$VISITORS.stop" ] || break
+    curl -ks -o /dev/null --max-time 30 -H 'Accept: text/html' -w '%{http_code} %{exitcode} %header{retry-after}\n' "$BASE/" >> "$VISITORS" || true
+    sleep 0.3
+  done
+}
+rm -f "$VISITORS" "$VISITORS.stop"
+CADDY_BEFORE=$(caddy_container)
+sample_visitors &
+SAMPLER=$!
 tag_release ccccccc
 deploy_local ccccccc && DEPLOY_EXIT=0 || DEPLOY_EXIT=$?
+touch "$VISITORS.stop"
+wait "$SAMPLER"
 [ "$DEPLOY_EXIT" = 0 ] || deploy_err ccccccc
 check "deploy.sh ccccccc exits 0" "$DEPLOY_EXIT" 0
 check "PREVIOUS_SHA = aaaaaaa" "$(cat "$WORK/PREVIOUS_SHA")" aaaaaaa
@@ -389,6 +417,52 @@ check "deploy.sh reports the removals" "$(grep -c "^removed $REG/spacerental/.*:
 check "only the current and the previous images remain under $REG/spacerental/*" \
   "$(docker images --format '{{.Repository}}:{{.Tag}}' --filter "reference=$REG/spacerental/*" | sort | paste -sd' ' -)" \
   "$REG/spacerental/backend:sha-aaaaaaa $REG/spacerental/backend:sha-ccccccc $REG/spacerental/frontend:sha-aaaaaaa $REG/spacerental/frontend:sha-ccccccc"
+
+echo "      (answers to the visitor during the deploy: $(cut -d' ' -f1 "$VISITORS" | sort | uniq -c | awk '{printf "%s × %s  ", $1, $2}'))"
+check "Caddy was not restarted by the deploy" "$(caddy_container)" "$CADDY_BEFORE"
+check "the visitor got 503 while the containers were replaced" "$([ "$(grep -c '^503 ' "$VISITORS" || true)" -ge 1 ] && echo yes || echo no)" yes
+check "…every one of them with Retry-After: 120" "$(grep '^503 ' "$VISITORS" | grep -vc '^503 0 120$' || true)" 0
+check "…every answer was 200 or that 503: no bare 502" "$(grep -vcE '^(200|503|000) ' "$VISITORS" || true)" 0
+check "…and no connection was refused: Caddy answered throughout" "$(grep -c '^000 7 ' "$VISITORS" || true)" 0
+
+echo "── 10. the app unreachable (U02): 503 + Retry-After from Caddy — the maintenance page to a browser, a few bytes to anything else — and the app again once it is back"
+PAGE="$ROOT/deploy/maintenance/index.html"
+# Nothing on the page may need a second request: the app that would serve it
+# is the thing that is down.
+check "the page fetches nothing (no script, stylesheet, image, font, frame)" \
+  "$(grep -ciE '<script|<link|<img|<iframe|<object|<embed|@import|@font-face|url\(|src=' "$PAGE" || true)" 0
+check "the only http(s) URL in it is the SVG namespace" \
+  "$(grep -oE 'https?://[^" <)]+' "$PAGE" | sort -u | paste -sd' ' -)" "http://www.w3.org/2000/svg"
+check "it carries the contact address, in the Portuguese and the English block" "$(grep -c 'href="mailto:geral@flowspace.pt"' "$PAGE")" 2
+header_of() { # file name → that response header's value
+  sed 's/\r$//' "$1" | awk -v name="$2" -F': ' 'tolower($1) == name { print $2 }'
+}
+compose stop frontend > /dev/null 2>&1
+# A browser navigation, to a page that needs a session: the same answer for
+# every path, and the body is the file byte for byte.
+check "a browser navigation while the frontend is stopped" \
+  "$(status_of -o "$WORK/down.html" -D "$WORK/down.hdr" -H 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' "$BASE/dashboard")" 503
+check "…Retry-After" "$(header_of "$WORK/down.hdr" retry-after)" 120
+check "…Cache-Control" "$(header_of "$WORK/down.hdr" cache-control)" no-store
+check "…Content-Type" "$(header_of "$WORK/down.hdr" content-type)" "text/html; charset=utf-8"
+check "…no validator to revalidate against later" "$(grep -ciE '^(etag|last-modified):' "$WORK/down.hdr" || true)" 0
+check "…the body is deploy/maintenance/index.html" "$(cmp -s "$WORK/down.html" "$PAGE" && echo identical || echo different)" identical
+check "a form post from a browser gets the page too" \
+  "$(status_of -o "$WORK/down-post.html" -H 'Accept: text/html' -d a=b "$BASE/sign-in") $(cmp -s "$WORK/down-post.html" "$PAGE" && echo identical || echo different)" "503 identical"
+# What the app's own code asks for: axios and fetch never say text/html.
+check "an API call through the proxy path" \
+  "$(status_of -o "$WORK/down.json" -D "$WORK/down-api.hdr" -H 'Accept: application/json, text/plain, */*' "$API/spaces")" 503
+check "…Retry-After" "$(header_of "$WORK/down-api.hdr" retry-after)" 120
+check "…Content-Type" "$(header_of "$WORK/down-api.hdr" content-type)" application/json
+check "…a JSON body with a detail, like the API's own errors" "$(json_field "$WORK/down.json" '"maintenance" in d["detail"]')" True
+check "anything else (an asset, a prefetch): plain text" \
+  "$(status_of -o /dev/null -D "$WORK/down-asset.hdr" -H 'Accept: */*' "$BASE/_next/static/chunks/main.js") $(header_of "$WORK/down-asset.hdr" content-type) $(header_of "$WORK/down-asset.hdr" retry-after)" \
+  "503 text/plain; charset=utf-8 120"
+compose start frontend > /dev/null 2>&1
+wait_for "$BASE/api/auth/providers" "the frontend through Caddy, started again"
+check "GET / once the app is back" "$(status_of -o /dev/null -D "$WORK/back.hdr" -H 'Accept: text/html' "$BASE/")" 200
+check "…without Retry-After" "$(grep -ci '^retry-after:' "$WORK/back.hdr" || true)" 0
+check "GET /backend/health once the app is back" "$(status_of -o /dev/null "$HEALTH")" 200
 
 trap - ERR
 if [ "$fail" -ne 0 ]; then

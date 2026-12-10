@@ -18,9 +18,11 @@ from app.bootstrap import (
     PACK_NO_EXPIRY_DAYS,
     SITE_CLOSES,
     SITE_DESCRIPTION,
+    SITE_DESCRIPTION_EN,
     SITE_LOCATION,
     SITE_OPENS,
     SITE_TIMEZONE,
+    SPACE_AMENITIES,
     BootstrapOptions,
     PackSpec,
     RoomSpec,
@@ -33,6 +35,7 @@ from app.models.package import Package
 from app.models.password_reset import PasswordResetToken
 from app.models.space import AvailabilityRule, Room, Space
 from app.models.user import User
+from app.site_facts import ROOM_AMENITIES, ROOM_CAPACITY
 from sqlalchemy import func, select
 
 OPTIONS = BootstrapOptions(name="FlowSpace", slug="flowspace", admin_email="admin@example.com")
@@ -62,6 +65,8 @@ class TestFirstRun:
             SITE_LOCATION["longitude"],
         )
         assert space.description == SITE_DESCRIPTION
+        assert space.description_en == SITE_DESCRIPTION_EN
+        assert space.amenities == list(SPACE_AMENITIES)
 
         rooms = (await db_session.execute(select(Room).where(Room.space_id == space.id))).scalars()
         by_name = {room.name: room for room in rooms}
@@ -144,6 +149,32 @@ class TestFirstRun:
         admin = await db_session.scalar(select(User).where(User.email == "x@example.com"))
         assert admin.name == "X"
 
+    async def test_rooms_at_one_price_make_it_the_organisations_avulso_price(self, db_session):
+        """U05: one price, edited from then on in one place."""
+        options = BootstrapOptions(
+            name="Casa",
+            slug="casa",
+            admin_email="x@example.com",
+            rooms=(RoomSpec("Sala A", Decimal("11.00")), RoomSpec("Sala B", Decimal("11.00"))),
+        )
+        result = await bootstrap.bootstrap(db_session, options)
+        await db_session.commit()
+        org = await db_session.scalar(select(Organization).where(Organization.slug == "casa"))
+        assert org.payg_hourly_rate == Decimal("11.00")
+        assert any("Avulso price: 11.00 €/h" in m for m in result.messages)
+
+    async def test_rooms_at_different_prices_leave_it_unset_and_say_so(self, db_session):
+        """The site's three rooms cost 12, 15 and 18: no single price is
+        theirs, so each keeps its own until an admin sets one."""
+        assert len({spec.hourly_rate for spec in DEFAULT_ROOMS}) > 1
+        result = await bootstrap.bootstrap(db_session, OPTIONS)
+        await db_session.commit()
+        org = await db_session.scalar(select(Organization).where(Organization.slug == "flowspace"))
+        assert org.payg_hourly_rate is None
+        assert any("Avulso price: not set" in m for m in result.messages)
+        rooms = (await db_session.execute(select(Room).where(Room.org_id == org.id))).scalars()
+        assert {r.effective_hourly_rate for r in rooms} == {s.hourly_rate for s in DEFAULT_ROOMS}
+
     async def test_an_existing_user_keeps_their_password_and_gets_no_link(self, db_session):
         db_session.add(
             User(email="admin@example.com", name="Já existe", password_hash=hash_password("x" * 12))
@@ -216,12 +247,14 @@ class TestArguments:
     def test_room_name_and_rate(self):
         assert parse_room("Sala Nova:9.5") == RoomSpec("Sala Nova", Decimal("9.50"))
 
-    def test_a_site_room_keeps_its_capacity_and_equipment(self):
-        spec = parse_room("Sala Névoa:20")
+    @pytest.mark.parametrize("name", ["Sala Névoa", "Sala Nova"])
+    def test_every_room_gets_the_shared_capacity_and_equipment(self, name):
+        """U04: the rooms are equipped alike — a site room and a new one."""
+        spec = parse_room(f"{name}:20")
         assert (spec.hourly_rate, spec.capacity, spec.amenities) == (
             Decimal("20.00"),
-            6,
-            DEFAULT_ROOMS[2].amenities,
+            ROOM_CAPACITY,
+            ROOM_AMENITIES,
         )
 
     @pytest.mark.parametrize("raw", ["Sala", "Sala:abc", "Sala:0", ":12"])
@@ -327,4 +360,23 @@ class TestDefaultsMatchTheSite:
             SITE_OPENS,
             SITE_CLOSES,
         )
-        assert business["description"] == SITE_DESCRIPTION
+        # U04: the venue's own description, in both languages. The site's
+        # `description` is its search snippet, a different text.
+        assert business["venue_description"] == SITE_DESCRIPTION
+        assert business["venue_description_en"] == SITE_DESCRIPTION_EN
+
+    def test_nothing_claims_air_conditioning_or_soundproofing(self):
+        """U04: the venue has neither, so no tag and no description says so."""
+        business = business_json()
+        published = [
+            SITE_DESCRIPTION,
+            SITE_DESCRIPTION_EN,
+            business["description"],
+            *SPACE_AMENITIES,
+            *(tag for spec in DEFAULT_ROOMS for tag in spec.amenities),
+            *(tag for room in business["rooms"] for tag in room["equipment"]),
+        ]
+        for text in published:
+            lowered = text.lower()
+            for claim in ("ar condicionado", "acústic", "insonoriz", "air condition", "soundproof"):
+                assert claim not in lowered, text

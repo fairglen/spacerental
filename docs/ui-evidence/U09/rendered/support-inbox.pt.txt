@@ -1,0 +1,17 @@
+Novo pedido de ajuda #3F9A12BC
+
+Reservei a Sala Calma para terça-feira e precisava de trocar para quarta.
+
+Referência: #3F9A12BC
+Assunto: Reserva
+Email: cliente@example.com
+Utilizador: sem sessão iniciada
+Reserva: —
+Página: https://app.example.com/dashboard
+Ecrã: 390x844
+Browser: —
+Versão: —
+Enviado às: —
+
+Abrir no painel: https://app.flowspace.pt/admin/support/3f9a12bc-0000-4000-8000-000000000000
+Responda a este email para falar com o cliente.

@@ -252,7 +252,9 @@ async def _confirm_side_effects(
     """What every confirmation does: the email and the customer's door PIN.
 
     Shared by a customer-paid confirmation (webhook), an operator confirm, a
-    manual booking and mark-paid, so none of them can drift.
+    manual booking and mark-paid, so none of them can drift. The email is
+    Portuguese here: an operator's action carries no customer request to
+    take the language from, and nothing stores it (U09).
     """
     email.enqueue_email(
         background_tasks,
@@ -264,6 +266,7 @@ async def _confirm_side_effects(
             start_time=booking.start_time,
             end_time=booking.end_time,
             changed=changed,
+            location=email.space_location(booking.room.space),
         ),
     )
     # L01: the customer's one door PIN (the pass issues it on the lock).
@@ -606,7 +609,9 @@ async def admin_create_booking(
         end_time=body.end_time,
         duration_hours=duration,
         # The slot's value, for the record; nothing is charged through here.
-        total_amount=duration * room.hourly_rate,
+        # U05: at the one price in force, kept on the booking like any other.
+        total_amount=duration * room.effective_hourly_rate,
+        hourly_rate=room.effective_hourly_rate,
         status=BookingStatus.confirmed,
         payment_method=PaymentMethod.manual,
         notes=body.notes,

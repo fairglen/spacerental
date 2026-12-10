@@ -78,6 +78,29 @@ describe('Space page — selecting a room (B27)', () => {
   })
 })
 
+// U07: "Salas" in the menu is /spaces#salas, and the heading it names only
+// exists once the rooms have loaded.
+describe('Space page — arriving on #salas (U07)', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  it('lands on the rooms heading once the rooms are there', async () => {
+    window.history.replaceState(null, '', '/spaces/s-1#salas')
+    renderPage()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    const heading = await screen.findByRole('heading', { name: 'Salas Disponíveis' })
+    expect(heading).toHaveAttribute('id', 'salas')
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' }))
+    expect(scrollIntoView.mock.instances[0]).toBe(heading)
+    expect(document.activeElement).toBe(heading)
+  })
+
+  it('stays where it is without the hash', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Salas Disponíveis' })
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+})
+
 describe('Space page — location header (C10)', () => {
   it('shows the address through SpaceLocation, with directions', async () => {
     vi.mocked(spacesApi.get).mockResolvedValue({
@@ -116,6 +139,34 @@ describe('Space page in English', () => {
     expect(screen.getByTestId('calendar-help')).toHaveTextContent('Click a free hour to book 1 hour, or drag to book several in a row.')
     expect(screen.getByText('Selected room')).toBeVisible()
     expect(document.body.textContent).not.toMatch(/Reservar|Comprar|Os meus|Não tem|Entrar|Disponibilidade/)
+  })
+
+  // U04: the venue's description and the tags are rows, not catalog keys.
+  it('shows the English description and names the known tags in English', async () => {
+    vi.mocked(spacesApi.get).mockResolvedValue({
+      space: { ...space, description: 'Salas equipadas.\nUm espaço partilhado.', description_en: 'Fully equipped rooms.\nA shared space.', amenities: ['Wi-Fi'] },
+      rooms: [{ ...roomA, amenities: ['Poltronas confortáveis', 'Secretária', 'Marquesa'] }],
+    })
+    setLocale('en')
+    renderPage()
+    await screen.findByRole('button', { name: 'Book This Room' })
+    const description = screen.getByText(/Fully equipped rooms\./)
+    expect(description).toHaveTextContent('A shared space.')
+    // Two paragraphs typed as one text: the line break is kept.
+    expect(description).toHaveClass('whitespace-pre-line')
+    expect(screen.queryByText(/Salas equipadas/)).not.toBeInTheDocument()
+    expect(screen.getByText('Comfortable armchairs')).toBeVisible()
+    expect(screen.getByText('Desk')).toBeVisible()
+    // A tag the app has no English name for is shown as the operator typed it.
+    expect(screen.getByText('Marquesa')).toBeVisible()
+  })
+
+  it('falls back to the Portuguese description when the space has no English one', async () => {
+    vi.mocked(spacesApi.get).mockResolvedValue({ space: { ...space, description: 'Salas equipadas.' }, rooms: [roomA] })
+    setLocale('en')
+    renderPage()
+    await screen.findByRole('button', { name: 'Book This Room' })
+    expect(screen.getByText('Salas equipadas.')).toBeVisible()
   })
 })
 

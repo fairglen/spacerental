@@ -2,14 +2,16 @@
   "_comment": "S1.1 — the canonical facts of the business. Everything that renders a fact (index.html's generated blocks, the JSON-LD, robots.txt, sitemap.xml, llms.txt, llms-full.txt, .well-known/security.txt, site.webmanifest) is produced from this file by scripts/render-static.py; tests/test_static_site.py fails when a committed file disagrees with it. Edit here, run the script, commit both.",
   "name": "FlowSpace",
   "legal_name": "FlowSpace, Lda.",
-  "brand_line": "FlowSpace · Gabinetes profissionais",
+  "brand_line": "FlowSpace · Salas profissionais",
   "url": "https://flowspace.pt/",
   "language": "pt-PT",
   "email": "geral@flowspace.pt",
   "phone": null,
   "audience": "profissionais de saúde e bem-estar",
   "title": "Salas para terapia e consultas à hora em Queluz · FlowSpace",
-  "description": "Gabinetes para profissionais de saúde e bem-estar, à hora, em Queluz — Massamã. Sem contratos nem caução: reserve online e pague só as horas que usa.",
+  "description": "Salas para profissionais de saúde e bem-estar, à hora, em Queluz — Massamã. Sem contratos nem caução: reserve online e pague só as horas que usa.",
+  "venue_description": "Salas equipadas para profissionais de saúde e bem-estar. Reserve à hora e trabalhe à sua maneira.\nUm espaço partilhado onde cada profissional mantém a sua autonomia e a sua forma de trabalhar.",
+  "venue_description_en": "Fully equipped rooms for health and wellness professionals. Book by the hour and work your own way.\nA shared space where each professional keeps their autonomy and their own way of working.",
   "address": {
     "street": "Rua 12 de Julho de 1997 5, Loja 1",
     "postal_code": "2745-841",
@@ -48,26 +50,26 @@
     {
       "slug": "sala-calma",
       "name": "Sala Calma",
-      "capacity": 2,
+      "capacity": 4,
       "price_per_hour": 12,
-      "equipment": ["Ar condicionado", "Isolamento acústico", "Wi-Fi", "2 cadeirões"],
-      "photo": { "src": "assets/img/room-photos/sala-01.svg", "width": 1600, "height": 1200, "alt": "Sala Calma — gabinete com poltronas" }
+      "equipment": ["Poltronas confortáveis", "Secretária", "Wi-Fi"],
+      "photo": { "src": "assets/img/room-photos/sala-01.svg", "width": 1600, "height": 1200, "alt": "Sala Calma — sala com poltronas" }
     },
     {
       "slug": "sala-brisa",
       "name": "Sala Brisa",
-      "capacity": null,
+      "capacity": 4,
       "price_per_hour": 15,
-      "equipment": ["Ar condicionado", "Isolamento acústico", "Mesa de trabalho", "Wi-Fi"],
-      "photo": { "src": "assets/img/room-photos/sala-01.svg", "width": 1600, "height": 1200, "alt": "Sala Brisa — gabinete com mesa de trabalho" }
+      "equipment": ["Poltronas confortáveis", "Secretária", "Wi-Fi"],
+      "photo": { "src": "assets/img/room-photos/sala-01.svg", "width": 1600, "height": 1200, "alt": "Sala Brisa — sala com poltronas" }
     },
     {
       "slug": "sala-nevoa",
       "name": "Sala Névoa",
-      "capacity": 6,
+      "capacity": 4,
       "price_per_hour": 18,
-      "equipment": ["Ar condicionado", "Luz natural", "4–6 lugares", "Wi-Fi"],
-      "photo": { "src": "assets/img/room-photos/sala-01.svg", "width": 1600, "height": 1200, "alt": "Sala Névoa — sala com luz natural para 4 a 6 pessoas" }
+      "equipment": ["Poltronas confortáveis", "Secretária", "Wi-Fi"],
+      "photo": { "src": "assets/img/room-photos/sala-01.svg", "width": 1600, "height": 1200, "alt": "Sala Névoa — sala com poltronas" }
     }
   ],
   "booking": {
@@ -81,7 +83,7 @@
     "rail": { "station": "Massamá-Barcarena", "distance_m": 600, "walk_minutes": 10 }
   },
   "logo": "assets/img/brand/logo-email.png",
-  "og_image": { "src": "assets/img/brand/og-image.png", "width": 1200, "height": 630, "alt": "FlowSpace — gabinetes profissionais à hora em Queluz" },
+  "og_image": { "src": "assets/img/brand/og-image.png", "width": 1200, "height": 630, "alt": "FlowSpace — salas profissionais à hora em Queluz" },
   "icons": { "svg": "assets/img/brand/favicon.svg", "png192": "assets/img/brand/favicon-192.png", "png512": "assets/img/brand/favicon-512.png" },
   "theme_color": "#3D7A5E",
   "same_as": [],

@@ -26,6 +26,13 @@ from app.models.organization import MemberRole, Organization, OrganizationMember
 from app.models.package import Package
 from app.models.space import AvailabilityRule, Room, Space
 from app.models.user import User
+from app.site_facts import (
+    ROOM_AMENITIES,
+    ROOM_CAPACITY,
+    VENUE_AMENITIES,
+    VENUE_DESCRIPTION,
+    VENUE_DESCRIPTION_EN,
+)
 
 
 async def require_migrated_schema() -> None:
@@ -56,6 +63,8 @@ async def require_migrated_schema() -> None:
 # address line uses.
 # The pilot location's clock (R01): every room's opening hours are read on it.
 DEMO_SPACE_TIMEZONE = "Europe/Lisbon"
+# U05: the demo organisation's avulso price — one price, every room.
+DEMO_HOURLY_RATE = Decimal("11.00")
 
 DEMO_SPACE_LOCATION = {
     "address": "R. 12 de Julho de 1997 5, Loja 1",
@@ -64,32 +73,46 @@ DEMO_SPACE_LOCATION = {
     "latitude": Decimal("38.755723"),
     "longitude": Decimal("-9.279799"),
 }
-DEMO_SPACE_DESCRIPTION = (
-    "Um espaço profissional partilhado para profissionais de saúde e bem-estar, "
-    "com gabinetes à hora, conforto, privacidade e flexibilidade."
-)
+# The venue's own description, in both languages (U04, app/site_facts.py).
+DEMO_SPACE_DESCRIPTION = VENUE_DESCRIPTION
+DEMO_SPACE_DESCRIPTION_EN = VENUE_DESCRIPTION_EN
 # What earlier seeds wrote. Replaced on re-seed; any other text is an
 # operator's own edit and is left alone.
 _PREVIOUS_DEMO_SPACE_DESCRIPTIONS = {
     "Um espaço tranquilo para consultas e trabalho no coração de Lisboa.",
     "Um espaço tranquilo para consultas e trabalho, com salas privadas à hora.",
+    (
+        "Um espaço profissional partilhado para profissionais de saúde e bem-estar, "
+        "com gabinetes à hora, conforto, privacidade e flexibilidade."
+    ),
 }
-# One short factual line per demo room (W04). Same rule as the space: a
-# description an earlier seed wrote is refreshed, an operator's own text stays.
-DEMO_ROOM_DESCRIPTIONS = {
-    "Sala Calma": "Gabinete tranquilo e acolhedor, preparado para consultas individuais.",
-    "Sala Brisa": (
+# One short factual line per demo room (W04) — the same line for every room
+# since U04: they are equipped alike. Same rule as the space: a description
+# an earlier seed wrote is refreshed, an operator's own text stays.
+_DEMO_ROOM_DESCRIPTION = (
+    "Sala equipada com poltronas confortáveis, secretária e Wi-Fi, para até 4 pessoas."
+)
+DEMO_ROOM_NAMES = ("Sala Calma", "Sala Brisa", "Sala Névoa")
+DEMO_ROOM_DESCRIPTIONS = dict.fromkeys(DEMO_ROOM_NAMES, _DEMO_ROOM_DESCRIPTION)
+_PREVIOUS_DEMO_ROOM_DESCRIPTIONS = {
+    "Sala Calma": {"Gabinete tranquilo e acolhedor, preparado para consultas individuais."},
+    "Sala Brisa": {
         "Gabinete mais amplo, com mesa de trabalho, preparado para consultas com tomada de notas."
-    ),
-    "Sala Névoa": (
-        "Gabinete luminoso, com luz natural, "
-        "preparado para consultas individuais ou pequenos grupos."
-    ),
+    },
+    "Sala Névoa": {
+        (
+            "Gabinete luminoso, com luz natural, "
+            "preparado para consultas individuais ou pequenos grupos."
+        )
+    },
 }
 
 
-def _previous_demo_room_description(name: str) -> str:
-    return f"Sala privada e confortável — {name}."
+def _previous_demo_room_descriptions(name: str) -> set[str]:
+    return {
+        f"Sala privada e confortável — {name}.",
+        *_PREVIOUS_DEMO_ROOM_DESCRIPTIONS.get(name, set()),
+    }
 
 
 # Opening hours the seed writes (V05): every day, 08:00-22:00 on the space's
@@ -202,10 +225,11 @@ async def seed_demo_data(session: AsyncSession) -> None:
             slug="demo-space",
             plan=OrgPlan.starter,
             settings={},
+            payg_hourly_rate=DEMO_HOURLY_RATE,
         )
         session.add(org)
         await session.flush()
-        print(f"Created org: {org.name} ({org.id})")
+        print(f"Created org: {org.name} ({org.id}), avulso price {DEMO_HOURLY_RATE} €/h")
     else:
         print(f"Org already exists: {org.name} ({org.id})")
 
@@ -252,8 +276,9 @@ async def seed_demo_data(session: AsyncSession) -> None:
             org_id=org.id,
             name="Espaço Calmo",
             description=DEMO_SPACE_DESCRIPTION,
+            description_en=DEMO_SPACE_DESCRIPTION_EN,
             images=[],
-            amenities=["WiFi", "Café", "Impressora", "Ar condicionado"],
+            amenities=list(VENUE_AMENITIES),
             timezone=DEMO_SPACE_TIMEZONE,
             **DEMO_SPACE_LOCATION,
         )
@@ -268,14 +293,18 @@ async def seed_demo_data(session: AsyncSession) -> None:
         space.timezone = DEMO_SPACE_TIMEZONE
         if space.description in _PREVIOUS_DEMO_SPACE_DESCRIPTIONS:
             space.description = DEMO_SPACE_DESCRIPTION
+        # The English text follows the seed's own Portuguese one, never an
+        # operator's: a translation of somebody else's words it is not.
+        if space.description == DEMO_SPACE_DESCRIPTION and space.description_en is None:
+            space.description_en = DEMO_SPACE_DESCRIPTION_EN
         await session.flush()
         print(f"Space already exists, location up to date: {space.name} ({space.id})")
 
     # ── Rooms ─────────────────────────────────────────────────────────────
     rooms_data = [
-        {"name": "Sala Calma", "hourly_rate": Decimal("11.00"), "color": "#A8D5BA"},
-        {"name": "Sala Brisa", "hourly_rate": Decimal("11.00"), "color": "#B8D4E8"},
-        {"name": "Sala Névoa", "hourly_rate": Decimal("11.00"), "color": "#D4C5E2"},
+        {"name": "Sala Calma", "hourly_rate": DEMO_HOURLY_RATE, "color": "#A8D5BA"},
+        {"name": "Sala Brisa", "hourly_rate": DEMO_HOURLY_RATE, "color": "#B8D4E8"},
+        {"name": "Sala Névoa", "hourly_rate": DEMO_HOURLY_RATE, "color": "#D4C5E2"},
     ]
 
     created_rooms: list[Room] = []
@@ -290,17 +319,17 @@ async def seed_demo_data(session: AsyncSession) -> None:
                 org_id=org.id,
                 name=room_data["name"],
                 description=DEMO_ROOM_DESCRIPTIONS[room_data["name"]],
-                capacity=6,
+                capacity=ROOM_CAPACITY,
                 hourly_rate=room_data["hourly_rate"],
                 color=room_data["color"],
-                amenities=["WiFi", "Quadro branco", "Ecrã"],
+                amenities=list(ROOM_AMENITIES),
                 images=[],
             )
             session.add(room)
             await session.flush()
             print(f"Created room: {room.name} ({room.id})")
         else:
-            if room.description == _previous_demo_room_description(room.name):
+            if room.description in _previous_demo_room_descriptions(room.name):
                 room.description = DEMO_ROOM_DESCRIPTIONS[room.name]
             print(f"Room already exists: {room.name} ({room.id})")
         # The seed's own photos are replaced; an operator's uploads are theirs.

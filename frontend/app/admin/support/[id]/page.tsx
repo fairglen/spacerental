@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SUPPORT_CATEGORY_LABELS } from '@/components/help/HelpDialog'
+import { VISIT_DAY_LABELS, VISIT_LABEL, VISIT_TIME_LABELS, isVisitRequest, listedOrNone } from '@/lib/admin/supportLabels'
 import type { SupportStatus } from '@/types'
 
 const STATUS: Record<SupportStatus, string> = { new: 'Nova', in_progress: 'Em curso', closed: 'Fechada' }
@@ -44,15 +45,18 @@ function RequestDetail({ requestId }: { requestId: string }) {
   if (isLoading) return <div className="p-8"><Skeleton className="h-64 rounded-xl" /></div>
   if (isError || !data) return <div className="p-8"><p role="alert" className="text-sm text-red-600">Não foi possível carregar este pedido. <Link href="/admin/support" className="underline">Voltar à lista</Link>.</p></div>
   const r = data
-  const subject = `Re: pedido #${r.reference} — ${SUPPORT_CATEGORY_LABELS[r.category]}`
-  const context = r.context as Record<string, string | undefined>
+  // U08: a visit request is filed under `other`; here it is called a visit.
+  const label = isVisitRequest(r) ? VISIT_LABEL : SUPPORT_CATEGORY_LABELS[r.category]
+  const subject = `Re: pedido #${r.reference} — ${label}`
+  const context = r.context
+  const visit = isVisitRequest(r) ? r.context.visit : undefined
   return (
     <div className="p-8 max-w-4xl space-y-6">
       <PageHeader
         title={`Pedido #${r.reference}`}
         crumbs={[{ label: 'Pedidos de ajuda', href: '/admin/support' }, { label: `#${r.reference}` }]}
         badge={<Badge variant={r.status === 'closed' ? 'secondary' : 'default'}>{STATUS[r.status]}</Badge>}
-        description={`${SUPPORT_CATEGORY_LABELS[r.category]} · ${format(parseISO(r.created_at), "d MMM yyyy, HH:mm", { locale: pt })} · ${r.contact_email}`}
+        description={`${label} · ${format(parseISO(r.created_at), "d MMM yyyy, HH:mm", { locale: pt })} · ${r.contact_email}`}
         actions={
           <>
             <Button asChild variant="outline" size="sm"><a href={`mailto:${r.contact_email}?subject=${encodeURIComponent(subject)}`}>Responder por email</a></Button>
@@ -66,6 +70,23 @@ function RequestDetail({ requestId }: { requestId: string }) {
         <h2 id="mensagem" className="text-base font-semibold text-foreground">Mensagem</h2>
         <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{r.message}</p>
       </section>
+      {visit && (
+        <section aria-labelledby="visita" className="rounded-xl border border-border bg-white p-5">
+          <h2 id="visita" className="text-base font-semibold text-foreground">Visita</h2>
+          <dl className="mt-2 text-sm space-y-1">
+            {[
+              ['Nome', visit.name],
+              ['Telefone', visit.phone],
+              ['Profissão / área de atuação', visit.profession],
+              ['Dias preferidos', listedOrNone(visit.preferred_days, VISIT_DAY_LABELS)],
+              ['Período preferido', listedOrNone(visit.preferred_times, VISIT_TIME_LABELS)],
+              ['Idioma', visit.locale === 'en' ? 'Inglês' : 'Português'],
+            ].map(([k, v]) => (
+              <div key={k}><dt className="inline text-muted-foreground">{k}: </dt><dd className="inline break-words">{v || '—'}</dd></div>
+            ))}
+          </dl>
+        </section>
+      )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section aria-labelledby="ligacoes" className="rounded-xl border border-border bg-white p-5">
           <h2 id="ligacoes" className="text-base font-semibold text-foreground">Ligações</h2>

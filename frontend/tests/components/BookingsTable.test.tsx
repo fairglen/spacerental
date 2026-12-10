@@ -112,14 +112,14 @@ describe('BookingsTable pack split (H02)', () => {
     render(<BookingsTable bookings={[makeBooking('b1', { payment_method: 'package', duration_hours: 5, package_hours_used: 5, total_amount: 55, package_debits: debits })]} total={1} page={1} pageSize={20} onPageChange={vi.fn()} />)
     expect(screen.getByText('5h do pack')).toBeVisible()
     const split = screen.getByText('de 2 packs')
-    expect(split).toHaveAttribute('title', '2h · Pack 10h · expira 3 out\n3h · Pack 20h · expira 21 nov')
+    expect(split).toHaveAttribute('title', '2h · Pack 10h · expira 3 out 2026\n3h · Pack 20h · expira 21 nov 2026')
   })
 
   it('a mixed booking keeps its money-plus-hours line and names one pack as one', () => {
     render(<BookingsTable bookings={[makeBooking('b2', { payment_method: 'mixed', duration_hours: 3, package_hours_used: 2, total_amount: 11, package_debits: [debits[0]] })]} total={1} page={1} pageSize={20} onPageChange={vi.fn()} />)
     expect(screen.getByText(/11,00\s€/)).toBeVisible()
     expect(screen.getByText('+ 2h do pack')).toBeVisible()
-    expect(screen.getByText('1 pack')).toHaveAttribute('title', '2h · Pack 10h · expira 3 out')
+    expect(screen.getByText('1 pack')).toHaveAttribute('title', '2h · Pack 10h · expira 3 out 2026')
   })
 
   it('a lengthened pack booking the bank could not fully cover shows the real share (review on #59)', () => {

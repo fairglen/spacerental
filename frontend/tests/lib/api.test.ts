@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { AxiosError, AxiosHeaders } from 'axios'
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { authApi, apiClient, spacesApi, bookingsApi, packagesApi, adminApi, invoicesApi, recurrencesApi, supportApi, accessApi, createAuthenticatedApi, withSessionRevocation } from '@/lib/api'
 
 describe('spacesApi.list', () => {
@@ -41,6 +41,23 @@ describe('spacesApi.getWithPackages (P1.2)', () => {
   it('a response without packages yields an empty list, never undefined', async () => {
     const mockApi = { get: vi.fn().mockResolvedValue({ data: { space: { id: 's-1', images: [], amenities: [] }, rooms: [] } }) } as any
     expect((await spacesApi.getWithPackages('s-1', mockApi)).packages).toEqual([])
+  })
+})
+
+describe('a space\'s English description (U04)', () => {
+  it('reaches the caller untouched from the list, the detail and the admin update', async () => {
+    const space = { id: 's-1', org_id: 'o-1', name: 'A', description: 'Salas.', description_en: 'Rooms.', images: [], amenities: ['Wi-Fi'] }
+    const get = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve({ data: url === '/spaces' ? { spaces: [space] } : { space, rooms: [] } }),
+    )
+    const put = vi.fn().mockResolvedValue({ data: { space: { ...space, description_en: null } } })
+    const mockApi = { get, put } as any
+    expect((await spacesApi.list(mockApi))[0].description_en).toBe('Rooms.')
+    expect((await spacesApi.get('s-1', mockApi)).space.description_en).toBe('Rooms.')
+    // An explicit null clears it; the wrapper sends and returns it as it is.
+    const updated = await adminApi.updateSpace('s-1', { description_en: null }, mockApi)
+    expect(put).toHaveBeenCalledWith('/admin/spaces/s-1', { description_en: null })
+    expect(updated.description_en).toBeNull()
   })
 })
 
@@ -153,6 +170,36 @@ describe('createAuthenticatedApi', () => {
   })
 })
 
+describe('the UI language on every request (U09)', () => {
+  // The API writes the booking emails in the language the customer is using;
+  // it learns it from Accept-Language, which both clients set from the locale
+  // switcher's current value at the moment each request goes out.
+  it('apiClient and an authenticated client send Accept-Language = the UI locale, and follow a switch', async () => {
+    const { setLocale, resetLocaleForTests } = await import('@/lib/i18n/locale')
+    resetLocaleForTests()
+    const seen: string[] = []
+    const adapter = (config: InternalAxiosRequestConfig) => {
+      seen.push(`${config.url} ${config.headers.get('Accept-Language')}`)
+      return Promise.resolve({ data: {}, status: 200, statusText: 'OK', headers: {}, config })
+    }
+    const signedIn = createAuthenticatedApi('token')
+    signedIn.defaults.adapter = adapter
+    const previous = apiClient.defaults.adapter
+    apiClient.defaults.adapter = adapter
+    try {
+      await signedIn.post('/bookings', {})
+      await apiClient.get('/spaces')
+      setLocale('en')
+      await signedIn.delete('/bookings/b-1')
+      await apiClient.get('/spaces')
+    } finally {
+      apiClient.defaults.adapter = previous
+      resetLocaleForTests()
+    }
+    expect(seen).toEqual(['/bookings pt', '/spaces pt', '/bookings/b-1 en', '/spaces en'])
+  })
+})
+
 // Test all wrappers extract correctly
 describe('all wrapped responses', () => {
   it('packagesApi.listMine extracts purchases', async () => {
@@ -187,6 +234,34 @@ describe('all wrapped responses', () => {
     expect(mockApi.put).toHaveBeenCalledWith('/admin/packages/pkg1', { is_active: false })
     expect(result.price).toBe(45)
     expect(typeof result.price).toBe('number')
+  })
+
+  // U05: the avulso hourly price, wrapped as { pricing }.
+  it('adminApi.getPricing unwraps the pricing and turns the decimal strings into numbers', async () => {
+    const mockApi = {
+      get: vi.fn().mockResolvedValue({ data: { pricing: { hourly_rate: '15.00', currency: 'EUR', room_rates: ['15.00'] } } }),
+    } as any
+    const result = await adminApi.getPricing(mockApi)
+    expect(mockApi.get).toHaveBeenCalledWith('/admin/pricing')
+    expect(result).toEqual({ hourly_rate: 15, currency: 'EUR', room_rates: [15] })
+  })
+
+  it('adminApi.getPricing keeps "no single price" as null, never 0, with the rooms\' own rates', async () => {
+    const mockApi = {
+      get: vi.fn().mockResolvedValue({ data: { pricing: { hourly_rate: null, currency: 'EUR', room_rates: ['12.00', '15.00', '18.00'] } } }),
+    } as any
+    const result = await adminApi.getPricing(mockApi)
+    expect(result.hourly_rate).toBeNull()
+    expect(result.room_rates).toEqual([12, 15, 18])
+  })
+
+  it('adminApi.updatePricing sends the amount as a decimal string and unwraps the answer', async () => {
+    const mockApi = {
+      put: vi.fn().mockResolvedValue({ data: { pricing: { hourly_rate: '12.50', currency: 'EUR', room_rates: ['12.50'] } } }),
+    } as any
+    const result = await adminApi.updatePricing('12.50', mockApi)
+    expect(mockApi.put).toHaveBeenCalledWith('/admin/pricing', { hourly_rate: '12.50' })
+    expect(result).toEqual({ hourly_rate: 12.5, currency: 'EUR', room_rates: [12.5] })
   })
 
   it('adminApi.getAvailability extracts rules array', async () => {
@@ -375,6 +450,23 @@ describe('decimal field normalization', () => {
     expect(result[0].duration_hours).toBe(2.5)
     expect(typeof result[0].total_amount).toBe('number')
     expect(typeof result[0].duration_hours).toBe('number')
+  })
+
+  // U05: the price the booking was made at; null (an older row) is not 0.
+  it('bookingsApi.listMine coerces the booking\'s own hourly_rate and keeps null and absence as they are', async () => {
+    const mockApi = {
+      get: vi.fn().mockResolvedValue({
+        data: { bookings: [
+          { id: 'b1', total_amount: '22.00', duration_hours: '2', hourly_rate: '11.00' },
+          { id: 'b2', total_amount: '22.00', duration_hours: '2', hourly_rate: null },
+          { id: 'b3', total_amount: '22.00', duration_hours: '2' },
+        ] },
+      }),
+    } as any
+    const result = await bookingsApi.listMine(mockApi)
+    expect(result[0].hourly_rate).toBe(11)
+    expect(result[1].hourly_rate).toBeNull()
+    expect(result[2]).not.toHaveProperty('hourly_rate')
   })
 
   it('bookingsApi.create coerces decimals on returned booking', async () => {
@@ -688,6 +780,21 @@ describe('supportApi (C17)', () => {
 })
 
 // C19: the operator inbox, paginated like the admin bookings list.
+describe('supportApi.createVisit (U08)', () => {
+  it('posts the visit request to the help form\'s endpoint family and unwraps the receipt', async () => {
+    const receipt = { id: 'r-1', reference: '3F9A12BC', status: 'new', created_at: '2026-12-08T10:00:00Z' }
+    const mockApi = { post: vi.fn().mockResolvedValue({ data: { request: receipt } }) } as any
+    const body = {
+      name: 'Ana Silva', email: 'ana@example.com', phone: '+351 912 345 678', profession: 'Psicóloga',
+      preferred_days: ['monday' as const], preferred_times: ['morning' as const], message: '', consent: true as const,
+      locale: 'pt' as const, context: {}, website: '',
+    }
+    // The bare receipt, not `{ request }`: the page reads `.reference` off it.
+    expect(await supportApi.createVisit(body, mockApi)).toEqual(receipt)
+    expect(mockApi.post).toHaveBeenCalledWith('/support/visit-requests', body)
+  })
+})
+
 describe('adminApi support inbox (C19)', () => {
   it('getSupportRequests merges the org param, passes filters and returns the page', async () => {
     const mockApi = {

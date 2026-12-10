@@ -94,6 +94,12 @@ class Booking(Base):
     end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     duration_hours: Mapped[decimal.Decimal] = mapped_column(Numeric(5, 2), nullable=False)
     total_amount: Mapped[decimal.Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    # U05: the price of one hour when this booking was made. The amount above
+    # was computed with it, and a cancellation credit is computed with it
+    # again (K01) — never with today's price, so changing the avulso price
+    # cannot reprice a booking that already exists. NULL only on a row a
+    # release older than U05 wrote after migration 0024 (a rolled-back deploy).
+    hourly_rate: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     # Hours of this booking paid with `package_purchase_id`'s prepaid hours:
     # 0 for `hourly`, the whole duration for `package`, in between for `mixed`
     # (C13). It records the booking's split for good; whether those hours are

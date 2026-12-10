@@ -236,7 +236,9 @@ def _build_bookings(
     """
     duration = occurrences[0][1] - occurrences[0][0]
     duration_hours = Decimal(str(round(duration.total_seconds() / 3600, 2)))
-    total_amount = duration_hours * room.hourly_rate
+    # U05: the same single price as `POST /bookings`, kept on each occurrence.
+    hourly_rate = room.effective_hourly_rate
+    total_amount = duration_hours * hourly_rate
     return [
         Booking(
             org_id=room.org_id,
@@ -246,6 +248,7 @@ def _build_bookings(
             end_time=occ_end,
             duration_hours=duration_hours,
             total_amount=total_amount,
+            hourly_rate=hourly_rate,
             status=BookingStatus.pending,
             payment_method=PaymentMethod.hourly,
             notes=rule.notes,

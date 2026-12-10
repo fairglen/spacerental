@@ -1,0 +1,17 @@
+Reserva cancelada
+
+A sua reserva foi cancelada.
+
+Espaço: FlowSpace
+Sala: Sala Calma
+Data: terça-feira, 17 de novembro de 2026
+Horário: 10:00 às 12:00
+
+As 2 horas pagas ficaram no seu banco de horas, válidas até 17 de novembro de 2027. Pode usá-las numa nova reserva, sem novo pagamento:
+https://app.flowspace.pt/dashboard
+
+Pode fazer uma nova reserva em:
+https://app.flowspace.pt/spaces
+
+Até breve,
+A equipa FlowSpace

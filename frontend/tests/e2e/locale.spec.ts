@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test'
-import { API_URL, SEEDED_ROOMS, auth, createCustomer, expect, loginAs, test } from './fixtures'
+import { API_ORIGIN, API_URL, SEEDED_ROOMS, at, auth, contextAs, createCustomer, expect, freshDay, loginAs, payStubCheckout, test } from './fixtures'
 import en from '../../lib/i18n/en.json'
 
 /**
@@ -120,5 +120,49 @@ test('a customer: dashboard, packs, billing and the help dialog — all English;
   } finally {
     await context.close()
     await api.dispose()
+  }
+})
+
+// U09: the API writes the booking emails in the language the customer is
+// using. Nothing stores that language: the app's API client sends the UI
+// locale as Accept-Language on every call, a paid booking carries it through
+// its Checkout Session to the confirmation the payment sends, and a
+// cancellation is answered in the language of the request that made it.
+test('booking emails follow the app language: confirmed through Checkout, cancelled from the dashboard', async ({ browser, contextOptions, api, room, customer }) => {
+  const subjects = async () => {
+    const mailbox = await api.get(`${API_ORIGIN}/__test__/emails`)
+    expect(mailbox.ok(), await mailbox.text()).toBeTruthy()
+    const { emails } = (await mailbox.json()) as { emails: Array<{ to: string; subject: string }> }
+    return emails.filter((m) => m.to === customer.email).map((m) => m.subject)
+  }
+
+  // A booking started from the English app; the payer's own browser language
+  // (Portuguese, the suite's default) does not decide the email — the session does.
+  const day = freshDay(9)
+  const created = await api.post(`${API_URL}/bookings`, {
+    headers: { ...auth(customer.token), 'Accept-Language': 'en' },
+    data: { room_id: room.id, start_time: at(day, 10).toISOString(), end_time: at(day, 11).toISOString(), payment_method: 'hourly' },
+  })
+  expect(created.ok(), `create booking: ${created.status()} ${await created.text()}`).toBeTruthy()
+  await payStubCheckout(api, (await created.json()).checkout_url)
+  await expect.poll(subjects).toContain(`Booking confirmed — ${room.name}`)
+
+  // Cancelled in the English app: the browser's own request says the language.
+  const context = await contextAs(browser, customer, contextOptions)
+  await context.addCookies([EN_COOKIE])
+  const page = await context.newPage()
+  try {
+    await page.goto('/dashboard')
+    const card = page.locator('div.rounded-xl').filter({ hasText: room.name })
+    await expect(card).toHaveCount(1, { timeout: 10000 })
+    await card.getByRole('button', { name: en.dashboard.cancel, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: en.dashboard.cancel_dialog_title })).toBeVisible()
+    await dialog.getByRole('button', { name: en.dashboard.cancel_confirm }).click()
+    await expect(dialog).toBeHidden({ timeout: 10000 })
+    await expect.poll(subjects).toContain(`Booking cancelled — ${room.name}`)
+    expect(await subjects()).not.toContain(`Reserva cancelada — ${room.name}`)
+  } finally {
+    await context.close()
   }
 })

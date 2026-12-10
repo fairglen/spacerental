@@ -13,4 +13,57 @@
 {$CADDY_DOMAIN} {
 	encode zstd gzip
 	reverse_proxy frontend:3000
+
+	# U02: the app is unreachable — the frontend container is being replaced
+	# by a deploy, or it is down. The proxy's own errors only (it could not
+	# connect: 502; no upstream: 503; no answer in time: 504); a response the
+	# app itself gives, whatever its status, passes through untouched. Without
+	# this block a visitor gets Caddy's empty 502 for as long as `deploy.sh`
+	# takes to bring the new containers up.
+	#
+	# Always 503 with Retry-After — "temporarily down, come back", for
+	# browsers, crawlers and uptime checks alike — and never cached. A browser
+	# navigation gets deploy/maintenance/index.html, a static page with
+	# nothing to fetch; a request that did not ask for HTML (the app's own
+	# fetches, an asset, a webhook) gets a few bytes it can parse instead of a
+	# page. If the page file is not there the plain answer still is.
+	handle_errors 502 503 504 {
+		encode zstd gzip
+		header Retry-After 120
+		header Cache-Control no-store
+		# The whole page every time: the file server would otherwise answer a
+		# conditional or a range request with an empty or partial 503.
+		request_header -If-None-Match
+		request_header -If-Modified-Since
+		request_header -Range
+		header -ETag
+		header -Last-Modified
+		header -Accept-Ranges
+
+		@page {
+			header Accept *text/html*
+			file {
+				root /srv/maintenance
+				try_files /index.html
+			}
+		}
+		handle @page {
+			root * /srv/maintenance
+			rewrite * /index.html
+			file_server {
+				status 503
+			}
+		}
+
+		@api path /backend/* /api/*
+		handle @api {
+			header Content-Type application/json
+			respond `{"detail":"Service temporarily unavailable: maintenance in progress. Retry in a few minutes."}` 503
+		}
+
+		handle {
+			header Content-Type "text/plain; charset=utf-8"
+			respond "Service temporarily unavailable: maintenance in progress. Retry in a few minutes." 503
+		}
+	}
 }

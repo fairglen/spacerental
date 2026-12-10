@@ -1,0 +1,22 @@
+Subject: [Visita] Ana Silva — #3F9A12BC
+To: geral+support@flowspace.pt
+Reply-To: ana@example.com
+
+Novo pedido de visita #3F9A12BC
+
+Referência: #3F9A12BC
+Nome: Ana Silva
+Email: ana@example.com
+Telefone: +351 912 345 678
+Profissão / área de atuação: Psicologia clínica
+Dias preferidos: terça-feira, quinta-feira
+Período preferido: Manhã (08:00–12:00)
+Idioma: Português
+Página: http://localhost:3280/agendar-visita
+Enviado às: 2026-12-08T23:10:00Z
+
+Mensagem:
+Gostava de ver a sala maior.
+
+Abrir no painel: http://localhost:3280/admin/support/3f9a12bc-0000-4000-8000-000000000000
+Responda a este email para combinar a visita.

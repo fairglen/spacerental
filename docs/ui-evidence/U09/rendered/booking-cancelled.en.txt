@@ -1,0 +1,17 @@
+Booking cancelled
+
+Your booking has been cancelled.
+
+Space: FlowSpace
+Room: Sala Calma
+Date: Tuesday, 17 November 2026
+Time: 10:00 to 12:00
+
+The 2 hours you paid for are now in your hour bank, valid until 17 November 2027. You can use them for a new booking, with no new payment:
+https://app.flowspace.pt/dashboard
+
+You can make a new booking at:
+https://app.flowspace.pt/spaces
+
+See you soon,
+The FlowSpace team

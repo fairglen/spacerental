@@ -1,16 +1,17 @@
 {
   "brand": {
     "name": "FlowSpace",
-    "tagline": "Professional consulting rooms"
+    "tagline": "Professional rooms"
   },
   "hero": {
     "headline_start": "Your space,",
     "headline_highlight": "on your time.",
-    "description": "Calm, well-equipped consulting rooms for health and wellbeing professionals. Book by the hour and work your own way.",
-    "support": "A shared space where every professional keeps their autonomy and their own way of working.",
+    "description": "Fully equipped rooms for health and wellness professionals. Book by the hour and work your own way.",
+    "support": "A shared space where each professional keeps their autonomy and their own way of working.",
     "cta_primary": "View Spaces",
     "cta_primary_rooms": "View Rooms",
     "cta_secondary": "Learn More",
+    "cta_visit": "Book a visit",
     "benefit_booking": "Book online in seconds",
     "benefit_1": "No deposit",
     "benefit_2": "Cancel up to 24h ahead",
@@ -31,7 +32,8 @@
     "pack_hours_unit": "{hours} hours",
     "pack_validity": "Valid {days} days",
     "pack_prepaid_feature": "{hours}h prepaid",
-    "pack_savings": "Save {amount} versus the hourly price",
+    "pack_per_hour": "{price}/hour",
+    "pack_per_hour_vs_payg": "{price}/hour · pay-as-you-go: {payg}/hour",
     "best_value_badge": "Best value",
     "loading": "Loading prices…",
     "error": "Could not load the packages.",
@@ -41,6 +43,8 @@
   "howItWorks": {
     "section_title": "How It Works",
     "section_description": "From zero to a booked room in under 2 minutes.",
+    "visit_prompt": "Would you rather see the space before booking?",
+    "visit_cta": "Book a visit",
     "step_1_title": "Sign up",
     "step_1_desc": "Create your account in seconds with your email.",
     "step_2_title": "Choose a space",
@@ -52,12 +56,14 @@
     "step_4_desc": "Get your access instructions and get to work."
   },
   "valueProps": {
-    "privacy_title": "Total Privacy",
-    "privacy_desc": "Each room is completely isolated and soundproofed for confidential sessions.",
+    "equipped_title": "Fully Equipped Rooms",
+    "equipped_desc": "Comfortable armchairs, a desk and Wi-Fi. Everything ready for your sessions.",
     "booking_title": "Online Booking",
     "booking_desc": "Book your room in seconds, any time, with no phone calls.",
-    "flexibility_title": "Maximum Flexibility",
-    "flexibility_desc": "By the hour or with a prepaid hour package. You choose."
+    "autonomy_title": "Total Autonomy",
+    "autonomy_desc": "Your schedule, your clients, your way of working.",
+    "pricing_title": "Flexible Pricing",
+    "pricing_desc": "By the hour or with a prepaid hour package. You choose."
   },
   "spaceCards": {
     "section_title": "Available Spaces",
@@ -95,12 +101,13 @@
   },
   "footer": {
     "my_bookings": "My bookings",
-    "tagline": "Professional spaces by the hour for health and wellbeing professionals.",
+    "tagline": "Professional rooms by the hour for health and wellbeing professionals.",
     "links_heading": "Links",
     "spaces": "Spaces",
     "rooms": "Rooms",
     "how_it_works": "How It Works",
     "pricing": "Pricing",
+    "visit": "Book a visit",
     "help": "Help",
     "sign_in": "Sign In",
     "contact_heading": "Contact",
@@ -141,7 +148,7 @@
     "bank_title": "Hour bank",
     "bank_available": "{hours} available",
     "bank_expiring": "{hours} expire on {date}.",
-    "bank_expiring_date_format": "d MMM",
+    "bank_expiring_date_format": "d MMMM yyyy",
     "pending_title": "Pending payment",
     "pending_note": "The payment was not completed. Resume it or cancel the purchase.",
     "pending_resume": "Resume payment",

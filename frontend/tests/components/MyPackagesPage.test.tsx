@@ -129,7 +129,7 @@ describe('Packages page — the hour bank (H02)', () => {
 
     const bank = await screen.findByRole('region', { name: /banco de horas/i })
     expect(bank).toHaveTextContent(/12h disponíveis/)
-    expect(bank).toHaveTextContent(`2h expiram a ${format(soon, "d 'de' MMM", { locale: pt })}`)
+    expect(bank).toHaveTextContent(`2h expiram a ${format(soon, "d 'de' MMMM 'de' yyyy", { locale: pt })}.`)
     // The purchase history stays exactly as it was, below the bank.
     const history = screen.getByText(/10h restantes de 10h/)
     expect(bank.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -151,6 +151,31 @@ describe('Packages page — the hour bank (H02)', () => {
     vi.mocked(packagesApi.list).mockResolvedValue([pack10])
     renderPage()
     expect(await screen.findByRole('region', { name: /banco de horas/i })).toHaveTextContent(/9h disponíveis/)
+  })
+
+  // U01: a pack is valid for a year or longer, so the banner names the year.
+  // Noon UTC is the 17th on every clock a test runner can be on.
+  const expiring = { hours_available: 2, hours_expiring_next: { hours: 2, expires_at: '2026-11-17T12:00:00Z' } }
+
+  it('says when the next hours lapse with the full month and the year', async () => {
+    mine([activePurchase], expiring)
+    vi.mocked(packagesApi.list).mockResolvedValue([pack10])
+    renderPage()
+    const bank = await screen.findByRole('region', { name: /banco de horas/i })
+    expect(bank).toHaveTextContent('2h expiram a 17 de novembro de 2026.')
+  })
+
+  it('and in English', async () => {
+    setLocale('en')
+    try {
+      mine([activePurchase], expiring)
+      vi.mocked(packagesApi.list).mockResolvedValue([pack10])
+      renderPage()
+      const bank = await screen.findByRole('region', { name: 'Hour bank' })
+      expect(bank).toHaveTextContent('2h expire on 17 November 2026.')
+    } finally {
+      resetLocaleForTests()
+    }
   })
 })
 
@@ -201,7 +226,7 @@ describe('Packages page — English (B65)', () => {
     expect(await screen.findByRole('heading', { name: 'My Packs' })).toBeVisible()
     const bank = await screen.findByRole('region', { name: 'Hour bank' })
     expect(bank).toHaveTextContent(/2h available/)
-    expect(bank).toHaveTextContent(`2h expire on ${format(soon, 'd MMM', { locale: enGB })}.`)
+    expect(bank).toHaveTextContent(`2h expire on ${format(soon, 'd MMMM yyyy', { locale: enGB })}.`)
     const pendingBlock = screen.getByTestId('pending-purchases')
     expect(pendingBlock).toHaveTextContent('Pending payment')
     expect(pendingBlock).toHaveTextContent('The payment was not completed. Resume it or cancel the purchase.')
