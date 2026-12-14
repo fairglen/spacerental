@@ -6,5 +6,5 @@ pytest-xdist==3.8.0
 httpx==0.29.0
 aiosqlite==0.22.1
 # E18: an in-process S3 for tests/test_media_s3.py; no network, no account.
-moto[s3]==5.2.6
+moto[s3]==5.2.7
 respx==0.23.1
