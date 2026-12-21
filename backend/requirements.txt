@@ -1,5 +1,5 @@
-fastapi==0.165.2
-uvicorn[standard]==0.55.0
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
 sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0
 alembic==1.20.1
@@ -14,12 +14,12 @@ cryptography==50.0.2
 argon2-cffi==25.1.0
 email-validator==2.4.0
 httpx==0.29.0
-python-multipart==0.0.34
+python-multipart==0.0.36
 # Image validation and processing for uploaded room/space photos (C14).
 pillow==13.0.0
-stripe==17.1.0
+stripe==17.2.0
 # E18: MEDIA_STORAGE=s3 — the only AWS SDK use, inside app/media.py.
-boto3==1.44.19
+boto3==1.45.3
 # P2.3: the JSON renderer (ORJSONResponse) — the performance work's one new runtime dependency.
 orjson==3.13.0
 tzdata==2026.6
